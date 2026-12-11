@@ -50,4 +50,4 @@ docker compose down -v         # stop and wipe the local database
 
 Source folders are bind-mounted and each container runs `npm install` / `pip install` on start, so code edits hot-reload and new packages only need a restart: `docker compose restart frontend`.
 
-To use Supabase instead of the local `db`, change `DATABASE_URL` under `backend` in `docker-compose.yml`.
+To use Neon (the cloud database) instead of the local `db`, change `DATABASE_URL` under `backend` in `docker-compose.yml`. Full stack and hosting: `DECISIONS.md` #9.

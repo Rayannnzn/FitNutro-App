@@ -190,8 +190,12 @@ Phase 1 builds every shared API so Phase 2 only adds a client plus the camera an
 | Web frontend | React + Tailwind CSS | User, admin, and trainer browser screens |
 | Main backend | Node.js + Express | Business rules and shared APIs |
 | AI service | Python + FastAPI | Exercise, recommendation, food analysis |
-| Database / auth / storage | PostgreSQL (Supabase optional) | Accounts, plans, logs, files |
-| Cloud / DevOps | Docker, Kubernetes, cloud TBD | Containers, deployment, monitoring |
+| Database | PostgreSQL on Neon (Docker locally) + Prisma ORM | Accounts, plans, logs |
+| Auth | Clerk | Sign-up, login, sessions |
+| File storage | Vercel Blob | Food photos |
+| Cloud / DevOps | Vercel (deploy), Docker (local); Kubernetes TBD | Containers, deployment, monitoring |
+
+Web stack decided 2026-12-11; see `DECISIONS.md` #9 for hosting per layer.
 
 ## Open Decisions Before Sprint 1
 
@@ -200,7 +204,8 @@ Phase 1 builds every shared API so Phase 2 only adds a client plus the camera an
 - [ ] Choose supported **exercises** and **food categories**; check dataset licenses and training feasibility.
 - [ ] Confirm how **GymIQ** qualifies as an AI recommendation system.
 - [ ] Agree on **chatbot** source material, permissions, and safe boundaries.
-- [ ] Confirm cloud provider, Supabase usage, and UMT tool requirements (Docker/Kubernetes, Jenkins/Selenium or approved replacements).
+- [x] Cloud, database, auth and storage for the web version (decided; see `DECISIONS.md` #9).
+- [ ] Confirm UMT tool requirements (Docker/Kubernetes, Jenkins/Selenium or approved replacements).
 - [ ] Prioritize all 76 features into **Must Have / Should Have / Could Have** (mobile and AI basics first).
 
 Delivery: two-week Scrum sprints.

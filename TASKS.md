@@ -5,15 +5,19 @@ Web first, mobile second. Feature numbers refer to `PRD.md`. Two-week sprints.
 ## Phase 1 — Web
 
 ### Foundation
-- [ ] Pick DB access (Postgres driver or ORM) and wire `DATABASE_URL` in `web/backend`
-- [ ] Initial schema: users, profiles, exercises, foods, workouts, meals
-- [ ] Session/cookie auth middleware in `web/backend/src/middleware/`
+- [x] Pick data/auth/storage stack (Neon + Prisma 7 + Clerk + Vercel Blob + Zod; `DECISIONS.md` #9)
+- [ ] Install Prisma 7 in `web/backend`: `prisma/schema.prisma`, `prisma.config.ts` (`DATABASE_URL_UNPOOLED`), migrate scripts
+- [ ] Initial schema: `User` (Clerk id, role), `TrainerAccess`; then profiles, exercises, foods, workouts, meals
+- [ ] Create Neon project; link to Vercel; set env vars
+- [ ] Clerk: `ClerkProvider` in frontend, `clerkMiddleware()` + auth/role middleware in `web/backend/src/middleware/`
+- [ ] Clerk webhook route (signature-verified) to sync users into `User`
+- [ ] Zod validation for request bodies
 - [ ] Pick LLM SDK for `ai-service` and read `LLM_API_KEY` via pydantic-settings
 - [ ] Shared-secret or network rule so only the backend can call `ai-service`
 - [ ] Test runners per service (see `TESTING.md`)
 
 ### User Management & Personalization (1–10)
-- [ ] `/api/auth` register, login, logout, forgot password (1–3)
+- [ ] Register, login, logout, forgot password via Clerk components (1–3)
 - [ ] `/api/users/me` profile, experience, equipment, availability, preferences, privacy (4–10)
 - [ ] Frontend: auth pages, profile/onboarding form
 
@@ -23,7 +27,7 @@ Web first, mobile second. Feature numbers refer to `PRD.md`. Two-week sprints.
 - [ ] Frontend: goals, questionnaire, plan view/edit
 
 ### MacroLens — Food (36–46, web = photo upload)
-- [ ] Image upload endpoint + storage decision
+- [ ] Image upload via Vercel Blob (backend upload-token endpoint; save blob URL on the meal)
 - [ ] `/ai/food` recognise, alternatives, quality check
 - [ ] Nutrition database source; `/api/foods` search; `/api/meals` log CRUD
 - [ ] Frontend: upload, confirm food + quantity, daily log

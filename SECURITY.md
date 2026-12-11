@@ -19,12 +19,13 @@ Scope: the web version (Phase 1). Mobile-specific permissions (camera, gallery, 
 
 ## Gaps to close before any real users
 
-- No authentication or sessions yet. Plan: cookie sessions (`credentials: 'include'` is already set in `web/frontend/src/lib/api.ts`), hashed passwords, CSRF protection for state-changing routes.
-- No authorization/roles (user, trainer, admin).
+- No authentication or sessions yet. Plan: Clerk handles sign-up, login, passwords and sessions; Express runs `clerkMiddleware()` and rejects requests where `getAuth(req).isAuthenticated` is false. Clerk keys stay in backend env; only the publishable key reaches the browser.
+- Clerk webhook (user sync) must verify the signature with `CLERK_WEBHOOK_SIGNING_SECRET` before touching the DB.
+- No authorization/roles (user, trainer, admin). Plan: role on our `users` table, checked in Express; trainer access checked against the `TrainerAccess` table on every trainer request.
 - Backend → AI service is unauthenticated. CORS does not stop server-to-server callers. Add a shared secret header or keep `ai-service` off the public network.
-- No input validation on request bodies. Add schema validation (e.g. zod in Express, Pydantic models in FastAPI).
+- No input validation on request bodies. Plan: Zod in Express, Pydantic models in FastAPI.
 - No rate limiting on auth or AI endpoints.
-- Food photo uploads will need size/type limits and scanning before they reach the AI service.
+- Food photo uploads (Vercel Blob): backend issues upload tokens only to signed-in users, restricted to image content types and a max size; `BLOB_READ_WRITE_TOKEN` never reaches the browser. Scan/validate before images reach the AI service.
 - Dev CORS origins are hard-coded to localhost; make them env-driven before deploy.
 
 ## Reporting

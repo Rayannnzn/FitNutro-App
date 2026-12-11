@@ -16,6 +16,7 @@ Three services, strictly layered. The browser talks only to the backend; only th
 Backend CORS allows `CLIENT_URL` only; AI service CORS allows only `http://localhost:4000`.
 
 - `DATABASE_URL` is passed to the backend but no DB client/ORM is wired yet.
+- **Decided stack (not wired yet, `DECISIONS.md` #9):** Neon Postgres (Docker locally), Prisma 7 ORM, Clerk auth (`@clerk/react`, `@clerk/express`), Vercel Blob for food photos, Zod validation. Access control stays in Express; trainer permissions live in our own tables.
 - **Delivery order: web first, mobile second.** This repo is the web version. `FEATURES.md` describes the platform as mobile-first, but implementation starts with the web portal; `MOBILE`-only features are deferred until the web version is done, so do not scaffold mobile code here.
 - Product requirements live in `FEATURES.md` (76 numbered features, labelled `MOBILE`, `MOBILE + WEB`, `WEB ADMIN/TRAINER`). Hard rules from it: workout-plan changes are suggestions the user must approve; nutrition values are estimates; the chatbot gives no medical diagnoses; trainers only see users who granted permission.
 
@@ -53,7 +54,7 @@ There is no test setup in any service yet.
 | Service | Vars |
 |---|---|
 | Frontend | `VITE_API_URL` (optional; empty means same-origin `/api`, which Vite proxies to `:4000` in dev and Vercel routes to the backend) |
-| Backend | `PORT`, `CLIENT_URL`, `AI_SERVICE_URL`, `DATABASE_URL` |
+| Backend | `PORT`, `CLIENT_URL`, `AI_SERVICE_URL`, `DATABASE_URL`; planned: `DATABASE_URL_UNPOOLED`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `BLOB_READ_WRITE_TOKEN` |
 | AI service | `PORT`, `LLM_API_KEY` |
 
 `docker-compose.yml` overrides `AI_SERVICE_URL` and `DATABASE_URL` with service-name hosts (`ai-service`, `db`); local `.env` files are loaded but not required there.

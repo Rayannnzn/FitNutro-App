@@ -38,7 +38,23 @@ Express 5, TypeScript, NodeNext ESM (local imports need `.js`).
 - `src/index.ts` loads dotenv and listens on `PORT`.
 - `src/app.ts` wires helmet, cors, `express.json`, morgan, `GET /api/health`, and mounts `src/routes/index.ts` at `/api`.
 - `src/routes/index.ts` is where feature routers mount (`/auth`, `/workouts`, `/meals`, ...). `controllers/`, `services/`, `middleware/` exist but are empty.
-- `DATABASE_URL` is passed in but **no DB client or ORM is installed yet**.
+- `DATABASE_URL` is passed in. Prisma 7 is the chosen ORM but **not installed yet** (see below).
+
+## Data, auth & storage (decided, not wired yet)
+
+See `DECISIONS.md` #9.
+
+| Layer | Pick | Hosting (later) |
+|---|---|---|
+| Database | Postgres 16 | Neon |
+| ORM | Prisma 7 (`prisma/schema.prisma`, `prisma.config.ts`) | Inside the backend on Vercel |
+| Auth | Clerk: `@clerk/react` in the frontend, `@clerk/express` (`clerkMiddleware()` + `getAuth(req)`) in the backend | Clerk production keys |
+| File storage | Vercel Blob: backend issues upload tokens, browser uploads directly | Vercel Blob Pro or Cloudflare R2 |
+| Validation | Zod on every request body | Inside the backend |
+
+- A Clerk webhook (`user.created/updated/deleted`) syncs users into our `users` table (id = Clerk user id, plus role: user / trainer / admin).
+- Trainer→user permission grants live in our own `TrainerAccess` table, checked in Express.
+- Prisma migrations use the direct connection (`DATABASE_URL_UNPOOLED`); the app uses the pooled `DATABASE_URL`. Locally both point at Docker Postgres.
 
 ## AI service (`ai-service`)
 
@@ -51,12 +67,12 @@ FastAPI, Python 3.12+, uvicorn.
 
 | Service | Variables | Docker override |
 |---|---|---|
-| frontend | `VITE_API_URL` | stays `http://localhost:4000` (browser-side); leave empty elsewhere for same-origin `/api` |
-| backend | `PORT`, `CLIENT_URL`, `AI_SERVICE_URL`, `DATABASE_URL` | `AI_SERVICE_URL=http://ai-service:8000`, `DATABASE_URL=postgresql://fitnutro:fitnutro@db:5432/fitnutro` |
+| frontend | `VITE_API_URL`, `VITE_CLERK_PUBLISHABLE_KEY` (planned) | stays `http://localhost:4000` (browser-side); leave empty elsewhere for same-origin `/api` |
+| backend | `PORT`, `CLIENT_URL`, `AI_SERVICE_URL`, `DATABASE_URL`; planned: `DATABASE_URL_UNPOOLED`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `BLOB_READ_WRITE_TOKEN` | `AI_SERVICE_URL=http://ai-service:8000`, `DATABASE_URL=postgresql://fitnutro:fitnutro@db:5432/fitnutro` |
 | ai-service | `PORT`, `LLM_API_KEY` | — |
 
 `docker-compose.yml` runs all four containers with bind mounts and hot reload. Postgres data persists in the `pgdata` volume.
 
 ## Not built yet
 
-Auth, any feature route, DB access, any AI endpoint, file upload for food photos, tests. See `TASKS.md`.
+Auth (Clerk), any feature route, DB access (Prisma), any AI endpoint, food photo upload (Vercel Blob), tests. See `TASKS.md`.
