@@ -190,12 +190,12 @@ Phase 1 builds every shared API so Phase 2 only adds a client plus the camera an
 | Web frontend | React + Tailwind CSS | User, admin, and trainer browser screens |
 | Main backend | Node.js + Express | Business rules and shared APIs |
 | AI service | Python + FastAPI | Exercise, recommendation, food analysis |
-| Database | PostgreSQL on Neon (Docker locally) + Prisma ORM | Accounts, plans, logs |
+| Database | PostgreSQL on Neon + Prisma ORM | Accounts, plans, logs |
 | Auth | Clerk | Sign-up, login, sessions |
 | File storage | Vercel Blob | Food photos |
-| Cloud / DevOps | Vercel (deploy), Docker (local); Kubernetes TBD | Containers, deployment, monitoring |
+| Cloud / DevOps | Vercel (deploy); containers and Kubernetes TBD | Deployment, monitoring |
 
-Web stack decided 2026-12-11; see `DECISIONS.md` #9 for hosting per layer.
+Web stack decided 2026-12-11; see `DECISIONS.md` #9 for hosting per layer and #10 for the removal of Docker.
 
 ## Open Decisions Before Sprint 1
 

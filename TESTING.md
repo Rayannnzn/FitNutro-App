@@ -2,36 +2,57 @@
 
 ## Current state
 
-**No test runner is installed in any service.** The only automated check is the frontend lint.
+Only the backend has a test runner.
 
 ```bash
+cd web/backend  && npm test          # Vitest + supertest
+cd web/backend  && npm run build     # tsc (type-checks)
 cd web/frontend && npm run lint      # oxlint
 cd web/frontend && npm run build     # tsc -b + vite build (type-checks)
-cd web/backend  && npm run build     # tsc (type-checks)
 ```
 
-## Smoke checks that work today
+### Backend tests (`web/backend/test/app.test.ts`)
 
-With `docker compose up --build` (or the three dev servers) running:
+They import `app` from `src/app.ts` and run with no network: Clerk, the database client and Blob are mocked.
+
+| Covered | Expect |
+|---|---|
+| `GET /api/users/me` signed out | 401 |
+| `GET /api/users/me` signed in | 200 with the user's row |
+| `POST /api/webhooks/clerk` with a bad signature | 400, nothing deleted |
+| `POST /api/webhooks/clerk` correctly signed `user.deleted` | 200, user deleted |
+| `POST /api/uploads/food` signed out | 401 |
+| `POST /api/uploads/food` for another user's folder, or a path with `..` | 400 |
+| `POST /api/uploads/food` for the user's own folder | 200 with a client token |
+
+The correctly signed webhook test also guards the middleware order in `src/app.ts`: it fails if `express.json` ever runs before the webhook route.
+
+## Smoke checks
+
+With `npm run dev` running at the repo root:
 
 | Check | Expect |
 |---|---|
 | `curl localhost:4000/api/health` | `{"status":"ok"}` |
+| `curl localhost:4000/api/users/me` | 401 |
 | `curl localhost:8000/health` | `{"status":"ok"}` |
-| Open http://localhost:3000 | Landing page renders with the hero phone image |
+| Open http://localhost:3000 | Landing page renders with a "Log in" link |
+| Open http://localhost:3000/dashboard signed out | Redirects to `/sign-in` |
+| Sign up at http://localhost:3000/sign-up | Lands on `/dashboard`, which shows your name and role; a row appears in `users` |
 | http://localhost:8000/docs | FastAPI Swagger UI loads |
 
-## Proposed setup (not installed yet)
+A Clerk development instance accepts test emails of the form `name+clerk_test@example.com` with the verification code `424242`.
+
+## Still to set up
 
 | Service | Runner | Scope |
 |---|---|---|
 | `web/frontend` | Vitest + React Testing Library | components, `lib/api.ts` |
-| `web/backend` | Vitest + supertest against `app` from `src/app.ts` (no `listen`) | route handlers, middleware |
 | `ai-service` | pytest + FastAPI `TestClient` | routers, prompt builders |
 
-`src/app.ts` already exports `app` without listening, so backend route tests need no running server.
+There are no tests against a real database yet. When one is needed, point `DATABASE_URL` at a throwaway Neon branch.
 
-## Rules once tests exist
+## Rules
 
 - Each feature router ships with at least one request-level test.
 - AI endpoints are tested with the LLM call mocked; no network in unit tests.

@@ -1,0 +1,842 @@
+// FitNutro database schema. Feature numbers refer to PRD.md.
+//
+// Conventions
+// - users.id is the Clerk user id. Every other id is a uuid from Postgres 18's uuidv7().
+// - Timestamps are timestamptz. "Which day" columns are plain dates so they never shift with time zones.
+// - Deleting a user cascades to everything they own.
+// - Exercises, foods and equipment are deactivated (isActive = false), not deleted, while history refers to them.
+// - Json is used only where the AI service owns a shape that is still open.
+// - CHECK constraints live in the migration SQL; Prisma cannot express them here.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  USER
+  TRAINER
+  ADMIN
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum Sex {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum Weekday {
+  MON
+  TUE
+  WED
+  THU
+  FRI
+  SAT
+  SUN
+}
+
+enum TrainerStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum AccessStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+enum MuscleGroup {
+  CHEST
+  BACK
+  SHOULDERS
+  BICEPS
+  TRICEPS
+  FOREARMS
+  CORE
+  GLUTES
+  QUADS
+  HAMSTRINGS
+  CALVES
+  FULL_BODY
+}
+
+enum ExerciseCategory {
+  STRENGTH
+  CARDIO
+  FLEXIBILITY
+  BALANCE
+}
+
+enum VariationKind {
+  EASIER
+  HARDER
+  ALTERNATIVE
+}
+
+enum Preference {
+  PREFER
+  AVOID
+}
+
+enum GoalType {
+  BUILD_STRENGTH
+  BUILD_MUSCLE
+  LOSE_WEIGHT
+  IMPROVE_ENDURANCE
+  IMPROVE_FLEXIBILITY
+  GENERAL_FITNESS
+}
+
+enum GoalStatus {
+  ACTIVE
+  ACHIEVED
+  ABANDONED
+}
+
+enum PlanStatus {
+  DRAFT
+  PROPOSED // waiting for the user's approval (trainer- or AI-proposed)
+  ACTIVE
+  ARCHIVED
+  REJECTED
+}
+
+enum PlanSource {
+  AI
+  USER
+  TRAINER
+}
+
+enum ScheduleStatus {
+  PLANNED
+  COMPLETED
+  MISSED
+  SKIPPED
+}
+
+enum SuggestionSource {
+  AI
+  TRAINER
+}
+
+enum SuggestionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum SuggestionReason {
+  MISSED_WORKOUT
+  SHORT_SESSION
+  EQUIPMENT_UNAVAILABLE
+  GOAL_CHANGE
+  USER_FEEDBACK
+  PROGRESS
+  TRAINER_ADVICE
+}
+
+enum SessionSource {
+  MANUAL
+  CAMERA
+}
+
+enum ScanStatus {
+  UPLOADED
+  ANALYZED
+  REJECTED // failed the picture-quality check
+  FAILED
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+enum FeedbackType {
+  FEEDBACK
+  COMPLAINT
+  PROBLEM
+}
+
+enum FeedbackStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+enum NotificationType {
+  WORKOUT_REMINDER
+  MISSED_SESSION
+  PLAN_SUGGESTION
+  PROGRESS
+  TRAINER_NOTE
+  SYSTEM
+}
+
+// ──────────────────────── Identity and access ────────────────────────
+
+/// Mirror of the Clerk user. Only the Clerk sync writes the identity columns. (1–3, 55, 59)
+model User {
+  id        String   @id // Clerk user id
+  // Not unique: this copy can lag Clerk, and a stale row must not block a real sign-up.
+  email     String
+  firstName String?
+  lastName  String?
+  imageUrl  String?
+  role      Role     @default(USER)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  profile             UserProfile?
+  trainerProfile      TrainerProfile?
+  trainerGrants       TrainerAccess[]          @relation("AccessUser")
+  trainerClients      TrainerAccess[]          @relation("AccessTrainer")
+  equipment           UserEquipment[]
+  exercisePreferences UserExercisePreference[]
+  foodPreferences     UserFoodPreference[]
+  goals               Goal[]
+  assessments         FitnessAssessment[]
+  plans               WorkoutPlan[]            @relation("PlanOwner")
+  trainerPlans        WorkoutPlan[]            @relation("PlanTrainer")
+  scheduledWorkouts   ScheduledWorkout[]
+  suggestions         PlanSuggestion[]         @relation("SuggestionUser")
+  trainerSuggestions  PlanSuggestion[]         @relation("SuggestionTrainer")
+  sessions            WorkoutSession[]
+  foodScans           FoodScan[]
+  meals               Meal[]
+  feedback            Feedback[]               @relation("FeedbackAuthor")
+  handledFeedback     Feedback[]               @relation("FeedbackHandler")
+  notesWritten        TrainerNote[]            @relation("NoteTrainer")
+  notesReceived       TrainerNote[]            @relation("NoteUser")
+  conversations       ChatConversation[]
+  notifications       Notification[]
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+/// Everything the user edits about themselves. (4, 5, 7, 10, 28, 68)
+model UserProfile {
+  userId                String           @id
+  user                  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateOfBirth           DateTime?        @db.Date
+  sex                   Sex?
+  heightCm              Float?
+  weightKg              Float?
+  experienceLevel       ExperienceLevel?
+  workoutDaysPerWeek    Int?
+  preferredDays         Weekday[]
+  sessionMinutes        Int?
+  timezone              String           @default("UTC") // IANA name
+  onboardingCompletedAt DateTime?        @db.Timestamptz(3)
+  // Consent is a timestamp so "when did they agree" is answerable. Null = not granted.
+  cameraConsentAt       DateTime?        @db.Timestamptz(3)
+  galleryConsentAt      DateTime?        @db.Timestamptz(3)
+  pushConsentAt         DateTime?        @db.Timestamptz(3)
+  remindWorkouts        Boolean          @default(true)
+  notifyMissedSessions  Boolean          @default(true)
+  notifyPlanChanges     Boolean          @default(true)
+  createdAt             DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@map("user_profiles")
+}
+
+/// Admin-managed trainer account. (59)
+model TrainerProfile {
+  userId          String        @id
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio             String?
+  specialties     String[]
+  status          TrainerStatus @default(PENDING)
+  canSuggestPlans Boolean       @default(true)
+  canLeaveNotes   Boolean       @default(true)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@map("trainer_profiles")
+}
+
+/// A user's grant to one trainer. A trainer may read a user's data only while status is ACTIVE. (60)
+model TrainerAccess {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  trainerId      String
+  trainer        User         @relation("AccessTrainer", fields: [trainerId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation("AccessUser", fields: [userId], references: [id], onDelete: Cascade)
+  status         AccessStatus @default(PENDING)
+  shareWorkouts  Boolean      @default(true)
+  shareNutrition Boolean      @default(false)
+  grantedAt      DateTime?    @db.Timestamptz(3)
+  revokedAt      DateTime?    @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([trainerId, userId])
+  @@index([userId])
+  @@map("trainer_access")
+}
+
+// ───────────────────────── Catalogs (admin) ─────────────────────────
+
+/// (6)
+model Equipment {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  exercises ExerciseEquipment[]
+  users     UserEquipment[]
+
+  @@map("equipment")
+}
+
+/// (11, 12, 19, 57)
+model Exercise {
+  id               String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name             String           @unique
+  slug             String           @unique
+  description      String?
+  instructions     String[] // ordered steps
+  mediaUrl         String?
+  primaryMuscle    MuscleGroup
+  secondaryMuscles MuscleGroup[]
+  difficulty       ExperienceLevel  @default(BEGINNER)
+  category         ExerciseCategory @default(STRENGTH)
+  isTimed          Boolean          @default(false) // measured in seconds, not reps
+  poseSupported    Boolean          @default(false) // RepWise can analyse it
+  isActive         Boolean          @default(true)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+
+  equipment        ExerciseEquipment[]
+  variations       ExerciseVariation[]      @relation("VariationOf")
+  variantOf        ExerciseVariation[]      @relation("VariationTo")
+  preferences      UserExercisePreference[]
+  planExercises    PlanExercise[]
+  sessionExercises SessionExercise[]
+
+  @@index([primaryMuscle])
+  @@map("exercises")
+}
+
+/// Equipment an exercise needs. No rows = bodyweight. (6, 29)
+model ExerciseEquipment {
+  exerciseId  String    @db.Uuid
+  exercise    Exercise  @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  equipmentId String    @db.Uuid
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+
+  @@id([exerciseId, equipmentId])
+  @@index([equipmentId])
+  @@map("exercise_equipment")
+}
+
+/// Curated easier / harder / substitute exercises. (29, 30)
+model ExerciseVariation {
+  exerciseId String        @db.Uuid
+  exercise   Exercise      @relation("VariationOf", fields: [exerciseId], references: [id], onDelete: Cascade)
+  variantId  String        @db.Uuid
+  variant    Exercise      @relation("VariationTo", fields: [variantId], references: [id], onDelete: Cascade)
+  kind       VariationKind
+
+  @@id([exerciseId, variantId])
+  @@index([variantId])
+  @@map("exercise_variations")
+}
+
+/// Nutrition values are per 100 g and are estimates. (38, 41, 43, 58)
+model Food {
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name            String
+  brand           String?
+  category        String?
+  caloriesPer100g Float
+  proteinPer100g  Float
+  carbsPer100g    Float
+  fatPer100g      Float
+  fiberPer100g    Float?
+  sugarPer100g    Float?
+  sodiumMgPer100g Float?
+  source          String   @default("admin") // dataset the row came from
+  externalId      String? // id in that dataset, for re-imports
+  aiLabel         String?  @unique // class label the food model predicts
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  servings    FoodServing[]
+  preferences UserFoodPreference[]
+  predictions FoodPrediction[]
+  mealItems   MealItem[]
+
+  @@unique([source, externalId])
+  // shortcut: plain index only helps prefix search, add a pg_trgm index when the catalog passes ~50k rows
+  @@index([name])
+  @@map("foods")
+}
+
+/// Household measures, e.g. "1 cup" = 240 g. (42)
+model FoodServing {
+  id     String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  foodId String @db.Uuid
+  food   Food   @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  label  String
+  grams  Float
+
+  @@unique([foodId, label])
+  @@map("food_servings")
+}
+
+// ─────────────────────────── Preferences ───────────────────────────
+
+/// (6)
+model UserEquipment {
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  equipmentId String    @db.Uuid
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, equipmentId])
+  @@index([equipmentId])
+  @@map("user_equipment")
+}
+
+/// (8)
+model UserExercisePreference {
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId String     @db.Uuid
+  exercise   Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  preference Preference
+
+  @@id([userId, exerciseId])
+  @@index([exerciseId])
+  @@map("user_exercise_preferences")
+}
+
+/// (9)
+model UserFoodPreference {
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foodId     String     @db.Uuid
+  food       Food       @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  preference Preference
+
+  @@id([userId, foodId])
+  @@index([foodId])
+  @@map("user_food_preferences")
+}
+
+// ───────────────────────── GymIQ: planning ─────────────────────────
+
+/// (24, 52)
+model Goal {
+  id          String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        GoalType
+  metric      String? // what targetValue measures; the list of metrics is still open in the PRD
+  targetValue Float?
+  targetDate  DateTime?  @db.Date
+  status      GoalStatus @default(ACTIVE)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+
+  plans WorkoutPlan[]
+
+  @@index([userId, status])
+  @@map("goals")
+}
+
+/// One completed fitness questionnaire. Questions live in code, keyed by version. (25)
+model FitnessAssessment {
+  id          String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version     Int
+  answers     Json
+  resultLevel ExperienceLevel
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+  @@map("fitness_assessments")
+}
+
+/// The AI and trainers create plans as PROPOSED; only the user's approval makes one ACTIVE. (27, 34, 60, 67)
+model WorkoutPlan {
+  id                 String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId             String
+  user               User       @relation("PlanOwner", fields: [userId], references: [id], onDelete: Cascade)
+  goalId             String?    @db.Uuid
+  goal               Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  name               String
+  status             PlanStatus @default(DRAFT)
+  source             PlanSource
+  createdByTrainerId String?
+  createdByTrainer   User?      @relation("PlanTrainer", fields: [createdByTrainerId], references: [id], onDelete: SetNull)
+  startDate          DateTime?  @db.Date
+  durationWeeks      Int        @default(4)
+  generationInput    Json? // the inputs the generator actually used, kept so explanations stay truthful
+  explanation        String?
+  createdAt          DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+
+  workouts    PlanWorkout[]
+  suggestions PlanSuggestion[]
+  notes       TrainerNote[]
+
+  @@index([userId, status])
+  @@index([goalId])
+  @@index([createdByTrainerId])
+  @@map("workout_plans")
+}
+
+/// One day of the weekly template. (28, 31)
+model PlanWorkout {
+  id               String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  planId           String      @db.Uuid
+  plan             WorkoutPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  weekday          Weekday
+  name             String
+  order            Int         @default(0)
+  estimatedMinutes Int?
+
+  exercises PlanExercise[]
+  scheduled ScheduledWorkout[]
+
+  @@index([planId])
+  @@map("plan_workouts")
+}
+
+/// (32, 33)
+model PlanExercise {
+  id              String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  planWorkoutId   String      @db.Uuid
+  planWorkout     PlanWorkout @relation(fields: [planWorkoutId], references: [id], onDelete: Cascade)
+  exerciseId      String      @db.Uuid
+  exercise        Exercise    @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  order           Int         @default(0)
+  sets            Int
+  reps            Int?
+  durationSeconds Int?
+  restSeconds     Int         @default(60)
+  notes           String?
+
+  sessionExercises SessionExercise[]
+
+  @@index([planWorkoutId])
+  @@index([exerciseId])
+  @@map("plan_exercises")
+}
+
+/// One planned workout on one date, created when a plan is activated.
+/// Makes "missed", the calendar, planned-vs-done and one-off changes possible. (49, 65, 66, 68)
+model ScheduledWorkout {
+  id             String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planWorkoutId  String         @db.Uuid
+  planWorkout    PlanWorkout    @relation(fields: [planWorkoutId], references: [id], onDelete: Cascade)
+  date           DateTime       @db.Date
+  status         ScheduleStatus @default(PLANNED)
+  plannedMinutes Int?
+  overrides      Json? // accepted one-off changes for this date only
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+
+  session     WorkoutSession?
+  suggestions PlanSuggestion[]
+
+  @@unique([planWorkoutId, date])
+  @@index([userId, date])
+  @@map("scheduled_workouts")
+}
+
+/// A proposed change to a plan. Nothing here is applied until the user accepts it. (35, 60, 66, 67)
+model PlanSuggestion {
+  id                 String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId             String
+  user               User              @relation("SuggestionUser", fields: [userId], references: [id], onDelete: Cascade)
+  planId             String            @db.Uuid
+  plan               WorkoutPlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
+  scheduledWorkoutId String?           @db.Uuid
+  scheduledWorkout   ScheduledWorkout? @relation(fields: [scheduledWorkoutId], references: [id], onDelete: SetNull)
+  source             SuggestionSource
+  trainerId          String?
+  trainer            User?             @relation("SuggestionTrainer", fields: [trainerId], references: [id], onDelete: SetNull)
+  triggerSessionId   String?           @db.Uuid
+  triggerSession     WorkoutSession?   @relation(fields: [triggerSessionId], references: [id], onDelete: SetNull)
+  reasonCode         SuggestionReason
+  reason             String // shown to the user
+  reasonData         Json? // the rule inputs or model output that produced the suggestion
+  proposedChanges    Json
+  status             SuggestionStatus  @default(PENDING)
+  decidedAt          DateTime?         @db.Timestamptz(3)
+  appliedAt          DateTime?         @db.Timestamptz(3)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@index([userId, status])
+  @@index([planId])
+  @@index([scheduledWorkoutId])
+  @@index([trainerId])
+  @@index([triggerSessionId])
+  @@map("plan_suggestions")
+}
+
+// ─────────────────────── RepWise and progress ───────────────────────
+
+/// A workout the user actually did, logged by hand or by the camera. (22, 23, 47, 48, 50, 65)
+model WorkoutSession {
+  id                 String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId             String
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scheduledWorkoutId String?           @unique @db.Uuid
+  scheduledWorkout   ScheduledWorkout? @relation(fields: [scheduledWorkoutId], references: [id], onDelete: SetNull)
+  date               DateTime          @db.Date
+  startedAt          DateTime?         @db.Timestamptz(3)
+  endedAt            DateTime?         @db.Timestamptz(3)
+  durationMinutes    Int?
+  source             SessionSource     @default(MANUAL)
+  effort             Int? // 1–10, the user's own rating
+  notes              String?
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+
+  exercises            SessionExercise[]
+  triggeredSuggestions PlanSuggestion[]
+
+  @@index([userId, date])
+  @@map("workout_sessions")
+}
+
+/// (20, 23, 62)
+model SessionExercise {
+  id             String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  sessionId      String         @db.Uuid
+  session        WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exerciseId     String         @db.Uuid
+  exercise       Exercise       @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  planExerciseId String?        @db.Uuid
+  planExercise   PlanExercise?  @relation(fields: [planExerciseId], references: [id], onDelete: SetNull)
+  order          Int            @default(0)
+  feedback       String[] // form tips shown in the summary
+  poseSummary    Json? // body-angle results from the mobile app
+
+  sets SessionSet[]
+
+  @@index([sessionId])
+  @@index([exerciseId])
+  @@index([planExerciseId])
+  @@map("session_exercises")
+}
+
+/// (17, 18, 19, 51)
+model SessionSet {
+  id                String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  sessionExerciseId String          @db.Uuid
+  sessionExercise   SessionExercise @relation(fields: [sessionExerciseId], references: [id], onDelete: Cascade)
+  setNumber         Int
+  reps              Int?
+  correctReps       Int? // reps the form check judged correct
+  weightKg          Float?
+  durationSeconds   Int?
+
+  @@unique([sessionExerciseId, setNumber])
+  @@map("session_sets")
+}
+
+// ──────────────────────────── MacroLens ────────────────────────────
+
+/// One uploaded food photo and the result of analysing it. (36, 37, 64)
+model FoodScan {
+  id            String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  blobPathname  String     @unique // food/<userId>/... in the private Blob store
+  contentType   String
+  sizeBytes     Int
+  status        ScanStatus @default(UPLOADED)
+  qualityIssues String[]
+  modelVersion  String?
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+
+  predictions FoodPrediction[]
+  mealItems   MealItem[]
+
+  @@index([userId, createdAt])
+  @@map("food_scans")
+}
+
+/// Ranked guesses for a scan; rank 1 is the model's best. (38, 39)
+model FoodPrediction {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  scanId     String   @db.Uuid
+  scan       FoodScan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  rank       Int
+  label      String
+  foodId     String?  @db.Uuid
+  food       Food?    @relation(fields: [foodId], references: [id], onDelete: SetNull)
+  confidence Float
+
+  @@unique([scanId, rank])
+  @@index([foodId])
+  @@map("food_predictions")
+}
+
+/// (45, 46, 53)
+model Meal {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime  @db.Date // the diary day the user logged it under
+  mealType  MealType
+  eatenAt   DateTime? @db.Timestamptz(3)
+  notes     String?
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  items MealItem[]
+
+  @@index([userId, date])
+  @@map("meals")
+}
+
+/// Nutrition is copied in at log time, so a later catalog edit does not rewrite history. (40, 42, 44, 54)
+model MealItem {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  mealId       String    @db.Uuid
+  meal         Meal      @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  foodId       String    @db.Uuid
+  food         Food      @relation(fields: [foodId], references: [id], onDelete: Restrict)
+  scanId       String?   @db.Uuid
+  scan         FoodScan? @relation(fields: [scanId], references: [id], onDelete: SetNull)
+  wasCorrected Boolean   @default(false) // the user changed the model's top guess
+  quantityG    Float
+  calories     Float
+  proteinG     Float
+  carbsG       Float
+  fatG         Float
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@index([mealId])
+  @@index([foodId])
+  @@index([scanId])
+  @@map("meal_items")
+}
+
+// ───────────────── Support, chat, notifications ─────────────────
+
+/// (56)
+model Feedback {
+  id          String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId      String
+  user        User           @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  type        FeedbackType
+  subject     String
+  message     String
+  status      FeedbackStatus @default(OPEN)
+  response    String?
+  handledById String?
+  handledBy   User?          @relation("FeedbackHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  resolvedAt  DateTime?      @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([handledById])
+  @@map("feedback")
+}
+
+/// (60)
+model TrainerNote {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  trainerId String
+  trainer   User         @relation("NoteTrainer", fields: [trainerId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation("NoteUser", fields: [userId], references: [id], onDelete: Cascade)
+  planId    String?      @db.Uuid
+  plan      WorkoutPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  body      String
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+  @@index([trainerId])
+  @@index([planId])
+  @@map("trainer_notes")
+}
+
+/// (61–64)
+model ChatConversation {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  messages ChatMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id             String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  conversationId String           @db.Uuid
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           ChatRole
+  content        String
+  context        Json? // ids of the session, plan or meal the question was about
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@index([conversationId, createdAt])
+  @@map("chat_messages")
+}
+
+/// In-app notifications. (68)
+model Notification {
+  id        String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String
+  data      Json? // ids the notification links to
+  readAt    DateTime?        @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}

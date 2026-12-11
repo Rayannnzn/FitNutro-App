@@ -5,15 +5,14 @@ Delivery order: **web first, mobile second**. This repo is the web version. The 
 ## Services
 
 ```
-Browser ──> web/frontend (React + Vite :3000)
-              │  REST  ${VITE_API_URL}/api/...
+Browser ──> web/frontend (React + Vite :3000)      sign-in: Clerk
+              │  REST  ${VITE_API_URL}/api/...   (Bearer session token)
               ▼
-            web/backend (Express 5 + TS :4000)   /api/*   auth, users, workouts, meals, DB
-              │  internal HTTP  ${AI_SERVICE_URL}/ai/...
-              ▼
-            ai-service (FastAPI :8000)           /ai/*    LLM, plan generation, food image analysis
-              │
-            Postgres 16 (:5432, Docker only)
+            web/backend (Express 5 + TS :4000)   /api/*   auth, users, uploads, DB
+              │                      │
+              │ Prisma 7             │ internal HTTP  ${AI_SERVICE_URL}/ai/...
+              ▼                      ▼
+            Neon Postgres 18       ai-service (FastAPI :8000)   /ai/*   LLM, plans, food images
 ```
 
 Rules the layering enforces:
@@ -25,36 +24,67 @@ Rules the layering enforces:
 
 ## Frontend (`web/frontend`)
 
-React 19, Vite, Tailwind v4 (via `@tailwindcss/vite`), React Router 7, oxlint.
+React 19, Vite, Tailwind v4 (via `@tailwindcss/vite`), React Router 7, `@clerk/react`, oxlint.
 
-- `src/main.tsx` mounts `App`; `src/App.tsx` declares routes; pages live in `src/pages/`; `src/components/` is empty.
-- All HTTP goes through `api<T>(path)` in `src/lib/api.ts`: prepends `${VITE_API_URL}/api`, sets JSON headers, sends cookies, throws on non-2xx.
-- Production image is nginx (`nginx.conf`) with SPA fallback to `index.html`.
+- `src/main.tsx` mounts `App` inside `ClerkProvider` (colours taken from the theme tokens in `index.css`).
+- `src/App.tsx` declares routes: `/`, `/sign-in/*`, `/sign-up/*`, and signed-in pages nested under `Protected` (currently `/dashboard`, a placeholder).
+- Pages live in `src/pages/`; `src/components/` is empty.
+- All HTTP goes through `api<T>(path)` in `src/lib/api.ts`: prepends `${VITE_API_URL}/api`, attaches the Clerk session token as a Bearer header, throws on non-2xx.
 
 ## Backend (`web/backend`)
 
 Express 5, TypeScript, NodeNext ESM (local imports need `.js`).
 
 - `src/index.ts` loads dotenv and listens on `PORT`.
-- `src/app.ts` wires helmet, cors, `express.json`, morgan, `GET /api/health`, and mounts `src/routes/index.ts` at `/api`.
-- `src/routes/index.ts` is where feature routers mount (`/auth`, `/workouts`, `/meals`, ...). `controllers/`, `services/`, `middleware/` exist but are empty.
-- `DATABASE_URL` is passed in. Prisma 7 is the chosen ORM but **not installed yet** (see below).
+- `src/app.ts` wires, in this order: helmet, cors, morgan, `GET /api/health`, the Clerk webhook (needs the raw body, so it sits before `express.json`), `express.json`, `clerkMiddleware`, then `src/routes/index.ts` at `/api`.
+- `src/db.ts` exports the one `PrismaClient` (driver adapter `@prisma/adapter-pg` over the pooled `DATABASE_URL`).
+- `src/middleware/requireUser.ts` guards signed-in routes and sets `res.locals.user`.
+- `src/services/users.ts` copies a Clerk user into `users` (`syncUser`) and removes a user with their photos (`deleteUser`).
 
-## Data, auth & storage (decided, not wired yet)
+| Route | Purpose |
+|---|---|
+| `GET /api/health` | Liveness |
+| `POST /api/webhooks/clerk` | Signature-checked Clerk events: `user.created`, `user.updated`, `user.deleted` |
+| `GET /api/users/me` | The signed-in user's row and profile |
+| `POST /api/uploads/food` | Issues a short-lived Blob upload token for the user's own folder |
 
-See `DECISIONS.md` #9.
+## Data, auth & storage
 
-| Layer | Pick | Hosting (later) |
+See `DECISIONS.md` #9 and #10.
+
+| Layer | Pick | State |
 |---|---|---|
-| Database | Postgres 16 | Neon |
-| ORM | Prisma 7 (`prisma/schema.prisma`, `prisma.config.ts`) | Inside the backend on Vercel |
-| Auth | Clerk: `@clerk/react` in the frontend, `@clerk/express` (`clerkMiddleware()` + `getAuth(req)`) in the backend | Clerk production keys |
-| File storage | Vercel Blob: backend issues upload tokens, browser uploads directly | Vercel Blob Pro or Cloudflare R2 |
-| Validation | Zod on every request body | Inside the backend |
+| Database | Neon Postgres 18, project `FitNutro-App`. Branch `dev` for development, `production` for deploys | `dev` migrated; `production` empty until first deploy |
+| ORM | Prisma 7 (`prisma/schema.prisma`, `prisma.config.ts`, migrations in `prisma/migrations`) | Wired |
+| Auth | Clerk app `FitNutro-App`: `@clerk/react` in the frontend, `@clerk/express` (`clerkMiddleware()` + `getAuth(req)`) in the backend | Wired; webhook endpoint is registered in Clerk after the first deploy |
+| File storage | Vercel Blob, private store: backend issues upload tokens, browser uploads directly | Token route wired; store is created in the Vercel dashboard |
+| Validation | Zod on every request body | Not installed yet; arrives with the first body route |
 
-- A Clerk webhook (`user.created/updated/deleted`) syncs users into our `users` table (id = Clerk user id, plus role: user / trainer / admin).
-- Trainer→user permission grants live in our own `TrainerAccess` table, checked in Express.
-- Prisma migrations use the direct connection (`DATABASE_URL_UNPOOLED`); the app uses the pooled `DATABASE_URL`. Locally both point at Docker Postgres.
+### Schema
+
+32 tables, defined in `web/backend/prisma/schema.prisma`. Feature numbers are from `PRD.md`.
+
+| Area | Tables | Features |
+|---|---|---|
+| Identity and access | `users`, `user_profiles`, `trainer_profiles`, `trainer_access` | 1–10, 59, 60 |
+| Catalogs (admin) | `equipment`, `exercises`, `exercise_equipment`, `exercise_variations`, `foods`, `food_servings` | 11, 12, 29, 30, 41–43, 57, 58 |
+| Preferences | `user_equipment`, `user_exercise_preferences`, `user_food_preferences` | 6, 8, 9 |
+| GymIQ | `goals`, `fitness_assessments`, `workout_plans`, `plan_workouts`, `plan_exercises`, `scheduled_workouts`, `plan_suggestions` | 24–35, 49, 65–67 |
+| RepWise and progress | `workout_sessions`, `session_exercises`, `session_sets` | 17–23, 47–51 |
+| MacroLens | `food_scans`, `food_predictions`, `meals`, `meal_items` | 36–46, 53, 54 |
+| Support, chat, notifications | `feedback`, `trainer_notes`, `chat_conversations`, `chat_messages`, `notifications` | 56, 60–64, 68 |
+
+How it works:
+
+- **Users.** `users.id` is the Clerk user id; every other id is a `uuid` from Postgres `uuidv7()`. `syncUser` always reads the current user from Clerk, so late or out-of-order webhooks cannot write stale data. `requireUser` creates a missing row on the first request, because a webhook can lag sign-up and never reaches localhost.
+- **Deleting a user** cascades to everything they own. Their photos under `food/<userId>/` are deleted first.
+- **Catalog rows** (`exercises`, `foods`, `equipment`) are deactivated with `isActive`, not deleted, while plans, sessions or meals refer to them.
+- **Plans.** A plan is a weekly template (`plan_workouts`, `plan_exercises`). Activating it creates one `scheduled_workouts` row per planned date; that is what "missed", the calendar and planned-versus-done compare against. A finished workout is a `workout_sessions` row linked to its scheduled date.
+- **Suggestions.** The AI and trainers never change an active plan. They write a `plan_suggestions` row (with `reasonCode` and the `reasonData` that produced it) or a `PROPOSED` plan; the user's accept action applies it and stamps `appliedAt`.
+- **Meals.** `meal_items` copies calories and macros at log time, so a later catalog edit does not rewrite history.
+- **Trainers** may read a user's data only through an `ACTIVE` `trainer_access` row, with separate switches for workouts and nutrition.
+- **Days and times.** Timestamps are `timestamptz`; diary and schedule days are plain `date`.
+- **`CHECK` constraints** (ranges, non-negative amounts, no self-grants) are hand-written SQL at the end of the migration.
 
 ## AI service (`ai-service`)
 
@@ -65,14 +95,14 @@ FastAPI, Python 3.12+, uvicorn.
 
 ## Environment
 
-| Service | Variables | Docker override |
-|---|---|---|
-| frontend | `VITE_API_URL`, `VITE_CLERK_PUBLISHABLE_KEY` (planned) | stays `http://localhost:4000` (browser-side); leave empty elsewhere for same-origin `/api` |
-| backend | `PORT`, `CLIENT_URL`, `AI_SERVICE_URL`, `DATABASE_URL`; planned: `DATABASE_URL_UNPOOLED`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `BLOB_READ_WRITE_TOKEN` | `AI_SERVICE_URL=http://ai-service:8000`, `DATABASE_URL=postgresql://fitnutro:fitnutro@db:5432/fitnutro` |
-| ai-service | `PORT`, `LLM_API_KEY` | — |
+| Service | Variables |
+|---|---|
+| frontend | `VITE_API_URL` (leave empty for same-origin `/api`), `VITE_CLERK_PUBLISHABLE_KEY` |
+| backend | `PORT`, `CLIENT_URL`, `AI_SERVICE_URL`, `DATABASE_URL` (Neon pooled), `DATABASE_URL_UNPOOLED` (Neon direct, migrations only), `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `BLOB_READ_WRITE_TOKEN` |
+| ai-service | `PORT`, `LLM_API_KEY` |
 
-`docker-compose.yml` runs all four containers with bind mounts and hot reload. Postgres data persists in the `pgdata` volume.
+`CLIENT_URL` must be the frontend's origin in every environment: it sets CORS and is the only origin whose Clerk session tokens the backend accepts.
 
 ## Not built yet
 
-Auth (Clerk), any feature route, DB access (Prisma), any AI endpoint, food photo upload (Vercel Blob), tests. See `TASKS.md`.
+Feature routes and screens (profile, workouts, meals, catalogs, chat, admin and trainer portals), role and trainer-access guards, Zod validation, any AI endpoint, catalog seed data, the first deploy. See `TASKS.md`.

@@ -10,6 +10,7 @@ import {
   useTransform,
   type Variants,
 } from 'motion/react'
+import { Link } from 'react-router-dom'
 import heroPhone from '../assets/hero-phone.png'
 import modulesPhones from '../assets/modules-phones.png'
 import productPhones from '../assets/product-phones.png'
@@ -245,6 +246,9 @@ function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <Link to="/sign-in" className={`${pillGhost} px-4 text-[13px]`}>
+            Log in
+          </Link>
           <a href="#features" className="hidden min-h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-lime px-5 text-[13px] font-semibold tracking-[0.06em] text-ink transition-colors duration-200 hover:bg-paper sm:inline-flex">
             Explore features
           </a>

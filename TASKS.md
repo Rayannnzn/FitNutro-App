@@ -6,15 +6,23 @@ Web first, mobile second. Feature numbers refer to `PRD.md`. Two-week sprints.
 
 ### Foundation
 - [x] Pick data/auth/storage stack (Neon + Prisma 7 + Clerk + Vercel Blob + Zod; `DECISIONS.md` #9)
-- [ ] Install Prisma 7 in `web/backend`: `prisma/schema.prisma`, `prisma.config.ts` (`DATABASE_URL_UNPOOLED`), migrate scripts
-- [ ] Initial schema: `User` (Clerk id, role), `TrainerAccess`; then profiles, exercises, foods, workouts, meals
-- [ ] Create Neon project; link to Vercel; set env vars
-- [ ] Clerk: `ClerkProvider` in frontend, `clerkMiddleware()` + auth/role middleware in `web/backend/src/middleware/`
-- [ ] Clerk webhook route (signature-verified) to sync users into `User`
-- [ ] Zod validation for request bodies
+- [x] Remove Docker; develop against the Neon `dev` branch (`DECISIONS.md` #10)
+- [x] Install Prisma 7 in `web/backend`: `prisma/schema.prisma`, `prisma.config.ts` (`DATABASE_URL_UNPOOLED`), migrate scripts
+- [x] Full schema, 32 tables for every PRD area, migrated on `dev` (`ARCHITECTURE.md`, Schema)
+- [x] Neon project `FitNutro-App` with branches `production` and `dev`
+- [x] Clerk: `ClerkProvider`, sign-in and sign-up pages, guarded route in frontend; `clerkMiddleware()` + `requireUser` in `web/backend/src/middleware/`
+- [x] Clerk webhook route (signature-verified) to sync users into `users`
+- [x] Vercel Blob upload-token route `POST /api/uploads/food`
+- [x] Backend test runner (Vitest + supertest)
+- [x] Clerk keys in `web/backend/.env`; sign-up → dashboard → `users` row verified
+- [x] Private Vercel Blob store created; upload with an issued token verified
+- [ ] First deploy: link the repo to Vercel, set env vars, run `npm run db:deploy` on `production`, register the Clerk webhook endpoint and set `CLERK_WEBHOOK_SIGNING_SECRET`
+- [ ] Role guard (admin, trainer) and trainer-access guard, with the first route that needs them
+- [ ] Zod validation for request bodies, with the first route that accepts one
+- [ ] Seed data for the exercise, equipment and food catalogs
 - [ ] Pick LLM SDK for `ai-service` and read `LLM_API_KEY` via pydantic-settings
 - [ ] Shared-secret or network rule so only the backend can call `ai-service`
-- [ ] Test runners per service (see `TESTING.md`)
+- [ ] Test runners for the frontend and the AI service (see `TESTING.md`)
 
 ### User Management & Personalization (1–10)
 - [ ] Register, login, logout, forgot password via Clerk components (1–3)
@@ -27,7 +35,7 @@ Web first, mobile second. Feature numbers refer to `PRD.md`. Two-week sprints.
 - [ ] Frontend: goals, questionnaire, plan view/edit
 
 ### MacroLens — Food (36–46, web = photo upload)
-- [ ] Image upload via Vercel Blob (backend upload-token endpoint; save blob URL on the meal)
+- [ ] Food scan endpoint: confirm the uploaded file with `head()`, save a `food_scans` row, serve the private image back to its owner (the upload-token endpoint exists)
 - [ ] `/ai/food` recognise, alternatives, quality check
 - [ ] Nutrition database source; `/api/foods` search; `/api/meals` log CRUD
 - [ ] Frontend: upload, confirm food + quantity, daily log

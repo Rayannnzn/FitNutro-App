@@ -9,28 +9,29 @@ Lightweight decision log. Add a row when something is settled; move pending item
 | 1 | 2026-11-12 | **Build the web version first, mobile app second.** The source requirements doc called the platform mobile-first; that is reversed. | Web portal + admin portal exercise every shared API without camera/device work; mobile then only adds a client. |
 | 2 | 2026-11-11 | Frontend never calls the AI service; all AI traffic goes browser → Express → FastAPI. | Keeps LLM keys server-side; one place for access control. |
 | 3 | 2026-11-11 | Two backends: Express (business rules, DB) and FastAPI (AI). | Python ecosystem for models; Node for the web API. Matches the PRD stack. |
-| 4 | 2026-11-11 | Postgres 16 in Docker for local dev; Supabase optional by swapping `DATABASE_URL`. | Zero-setup local DB; cloud choice deferred. |
+| 4 | 2026-11-11 | Postgres 16 in Docker for local dev; Supabase optional by swapping `DATABASE_URL`. | Zero-setup local DB; cloud choice deferred. **Superseded by #9 and #10.** |
 | 5 | 2026-11-11 | Frontend: React 19 + Vite + Tailwind v4 + React Router 7, linted with oxlint. | Vite template defaults; fast toolchain. |
 | 6 | 2026-11-11 | Backend TypeScript as NodeNext ESM (`.js` import extensions). | Native ESM, no bundler for the server. |
 | 7 | 2026-11-13 | Frontend animation library is Framer Motion (`motion` package, `motion/react`). gsap was tried and removed. | Declarative React API, scroll-linked hooks, built-in reduced-motion handling; user preference. |
 | 8 | 2026-11-13 | Deploy to Vercel as one project with Services (`vercel.json`): `frontend` at `/`, `backend` at `/api/*`, `ai-service` internal only, reached by the backend through a binding (`AI_SERVICE_URL`). Production DB deferred. | One domain, atomic deploys, AI service never public. Frontend uses same-origin `/api` so no CORS or API URL per environment. |
 | 9 | 2026-12-11 | Data, auth and storage stack for the web version (AI service excluded): **Neon** Postgres, **Prisma 7** ORM, **Clerk** auth, **Vercel Blob** for food photos, **Zod** request validation. Replaces "Supabase optional" in #4. See table below. | Every piece has a free tier for development. Neon is plain Postgres, so local Docker Postgres keeps working. Clerk has an Expo SDK for Phase 2. Blob sits on the same platform as the deploy. Access control stays in Express (decision #2). |
+| 10 | 2026-12-11 | **Docker is removed.** No `docker-compose.yml`, no Dockerfiles, no local Postgres. Development uses the Neon branch `dev`; `production` is the deploy branch. Replaces #4 and the "Docker locally" part of #9. | One database setup instead of two. A Neon branch is a free, disposable copy with the same Postgres version as production. Cost: development needs a network connection. The files are in git history if a course requirement needs Docker back. |
+| 11 | 2026-12-11 | Schema rules: `users.id` is the Clerk id and other ids are `uuidv7()`; AI and trainer changes to a plan go through `plan_suggestions` or a `PROPOSED` plan; `meal_items` snapshots nutrition; catalog rows are deactivated, not deleted; a user's delete cascades. Blob store is **private**. Prisma driver adapter is `@prisma/adapter-pg`. | Each rule is a PRD requirement made structural (approval before plan changes, estimates that do not shift, trainer permission, privacy of photos). The plain Postgres adapter keeps the code free of anything Neon-specific. |
 
-### Tech stack (decision #9)
+### Tech stack (decisions #9 to #11)
 
 | Layer | Pick | Hosting (later) |
 |---|---|---|
 | Frontend | React 19 + Vite + Tailwind v4 + React Router 7 + Framer Motion | Vercel |
 | Backend | Express 5 + TypeScript | Vercel |
-| Database (local) | Postgres 16 | — |
-| Database (cloud) | Neon | Neon (paid plan if needed) |
+| Database | Neon Postgres 18: branch `dev` for development, `production` for deploys | Neon (paid plan if needed) |
 | ORM | Prisma 7 | Inside the backend on Vercel |
 | Auth | Clerk | Clerk (production keys) |
-| File storage | Vercel Blob | Vercel Blob Pro, or Cloudflare R2 |
+| File storage | Vercel Blob, private store | Vercel Blob Pro, or Cloudflare R2 |
 | Input validation | Zod | Inside the backend on Vercel |
 | Deployment | Vercel (`vercel.json`) | Vercel Pro (required once commercial) |
 
-Notes: Prisma CLI (migrations) uses Neon's direct URL `DATABASE_URL_UNPOOLED`; the app uses the pooled `DATABASE_URL`. Clerk users are copied into our `users` table by a Clerk webhook; roles and the trainer→user permission grant live in our own tables.
+Notes: Prisma CLI (migrations) uses Neon's direct URL `DATABASE_URL_UNPOOLED`; the app uses the pooled `DATABASE_URL`. Clerk users are copied into our `users` table by a Clerk webhook, and by the backend on a user's first request if the webhook has not arrived yet; roles and the trainer→user permission grant live in our own tables. Prisma packages are pinned to `@7` because the `prisma` package's `latest` tag points at an 8.0 prerelease.
 
 ## Pending (from `PRD.md`)
 
