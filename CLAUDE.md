@@ -31,7 +31,8 @@ Backend CORS allows `CLIENT_URL` only; AI service CORS allows only `http://local
 ## Extension points
 
 - **Backend routes**: mount feature routers in `web/backend/src/routes/index.ts`. `src/app.ts` holds middleware (helmet, cors, morgan, the Clerk webhook, json, `clerkMiddleware`) and `/api/health`; `src/index.ts` only calls `listen`. Layout: `routes/`, `services/`, `middleware/` (`controllers/` is empty). Keep the `.js` extension on local imports.
-- **The backend must stay CommonJS** (`"type": "commonjs"` in `web/backend/package.json`, `moduleFormat = "cjs"` in the Prisma generator; `DECISIONS.md` #13). Vercel runs the compiled files without the `package.json` that marks ES modules, so ES-module output crashes at startup with `Cannot use import statement outside a module`. No top-level `await` or `import.meta` in `web/backend/src`.
+- **Never add a `build` or `vercel-build` script to `web/backend`, and never create `dist/`, `build/` or `output/` there** (`DECISIONS.md` #14). Vercel compiles `src/index.ts` itself. If a build script runs and one of those folders exists, Vercel ships that folder instead, with `node_modules` in a different place, and every API request crashes (`Cannot find module ...` at `/var/task/app.js`). Type-check with `npm run typecheck`.
+- **The backend is CommonJS** (`"type": "commonjs"` in `web/backend/package.json`, `moduleFormat = "cjs"` in the Prisma generator; `DECISIONS.md` #13). Keep it: no top-level `await` or `import.meta` in `web/backend/src`.
 - **Signed-in routes**: put `requireUser` from `src/middleware/requireUser.ts` on the route. It returns 401 when signed out and sets `res.locals.user` to our `User` row. There are no role or trainer-access guards yet; write them with the first admin or trainer route.
 - **Uploads**: `POST /api/uploads/food` issues a Blob client token limited to `food/<userId>/`, images, 10 MB. Do not rely on Blob's upload-completed callback (it cannot reach localhost); confirm a file with `head()` before saving a row that points at it.
 - **AI endpoints**: add to the router in `ai-service/app/routers/ai.py`; `app/main.py` includes it.
@@ -46,7 +47,7 @@ Copy each service's `.env.example` to `.env` first.
 | Frontend dev | `npm run dev` |
 | Frontend build / lint | `npm run build` (tsc -b + vite build) / `npm run lint` (oxlint) |
 | Backend dev | `npm run dev` (tsx watch) |
-| Backend build / start | `npm run build` (tsc to `dist/`) / `npm start` |
+| Backend type-check | `npm run typecheck` (tsc, emits nothing) |
 | Backend tests | `npm test` (Vitest + supertest, `web/backend/test/`) |
 | Schema change | `npm run db:migrate -- --name <what-changed>` (migrates the one shared database, regenerates the client). Never accept a database **reset** prompt: it deletes the live data. |
 | AI service | `python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`, then `uvicorn app.main:app --reload --port 8000` |

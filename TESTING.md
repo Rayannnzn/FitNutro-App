@@ -6,7 +6,7 @@ Only the backend has a test runner.
 
 ```bash
 cd web/backend  && npm test          # Vitest + supertest
-cd web/backend  && npm run build     # tsc (type-checks)
+cd web/backend  && npm run typecheck # tsc, emits nothing
 cd web/frontend && npm run lint      # oxlint
 cd web/frontend && npm run build     # tsc -b + vite build (type-checks)
 ```

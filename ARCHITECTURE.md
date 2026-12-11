@@ -33,7 +33,7 @@ React 19, Vite, Tailwind v4 (via `@tailwindcss/vite`), React Router 7, `@clerk/r
 
 ## Backend (`web/backend`)
 
-Express 5, TypeScript compiled to CommonJS (`"type": "commonjs"`; local imports keep the `.js` extension). It must stay CommonJS: Vercel runs the compiled files without the `package.json` that marks ES modules, so ES-module output crashes at startup there (`DECISIONS.md` #13).
+Express 5, TypeScript, CommonJS (`"type": "commonjs"`; local imports keep the `.js` extension). There is no compile step of our own: `tsx` runs the source locally and Vercel compiles `src/index.ts` itself. The backend must not have a `build` script or a `dist/`, `build/` or `output/` folder; with those, Vercel ships that folder instead of its own build and every request crashes (`DECISIONS.md` #13, #14).
 
 - `src/index.ts` loads dotenv and listens on `PORT`.
 - `src/app.ts` wires, in this order: helmet, cors, morgan, `GET /api/health`, the Clerk webhook (needs the raw body, so it sits before `express.json`), `express.json`, `clerkMiddleware`, then `src/routes/index.ts` at `/api`.
