@@ -6,12 +6,24 @@ import morgan from "morgan";
 import { router } from "./routes/index.js";
 import { webhooksRouter } from "./routes/webhooks.js";
 
-const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:3000";
+/**
+ * Origins our own frontend is served from. On Vercel these are the deployment's own URLs
+ * (production, branch and preview), so nothing has to be set per deployment.
+ */
+export function allowedOrigins(env: NodeJS.ProcessEnv = process.env): string[] {
+  const vercel = [env.VERCEL_PROJECT_PRODUCTION_URL, env.VERCEL_BRANCH_URL, env.VERCEL_URL].flatMap((host) =>
+    host ? [`https://${host}`] : [],
+  );
+  if (env.CLIENT_URL) return [env.CLIENT_URL, ...vercel];
+  return vercel.length ? vercel : ["http://localhost:3000"];
+}
+
+const origins = allowedOrigins();
 
 export const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: CLIENT_URL, credentials: true }));
+app.use(cors({ origin: origins, credentials: true }));
 app.use(morgan("dev"));
 
 app.get("/api/health", (_req, res) => {
@@ -23,6 +35,6 @@ app.use("/api/webhooks", webhooksRouter);
 
 app.use(express.json());
 // authorizedParties: only session tokens issued to our own frontend are accepted.
-app.use(clerkMiddleware({ authorizedParties: [CLIENT_URL] }));
+app.use(clerkMiddleware({ authorizedParties: origins }));
 
 app.use("/api", router);

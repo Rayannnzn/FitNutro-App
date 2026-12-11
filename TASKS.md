@@ -9,14 +9,14 @@ Web first, mobile second. Feature numbers refer to `PRD.md`. Two-week sprints.
 - [x] Remove Docker; develop against the Neon `dev` branch (`DECISIONS.md` #10)
 - [x] Install Prisma 7 in `web/backend`: `prisma/schema.prisma`, `prisma.config.ts` (`DATABASE_URL_UNPOOLED`), migrate scripts
 - [x] Full schema, 32 tables for every PRD area, migrated on `dev` (`ARCHITECTURE.md`, Schema)
-- [x] Neon project `FitNutro-App` with branches `production` and `dev`
+- [x] Neon project `FitNutro-App`; branch `dev` is the one database for local and deployed (`DECISIONS.md` #12)
 - [x] Clerk: `ClerkProvider`, sign-in and sign-up pages, guarded route in frontend; `clerkMiddleware()` + `requireUser` in `web/backend/src/middleware/`
 - [x] Clerk webhook route (signature-verified) to sync users into `users`
 - [x] Vercel Blob upload-token route `POST /api/uploads/food`
 - [x] Backend test runner (Vitest + supertest)
 - [x] Clerk keys in `web/backend/.env`; sign-up → dashboard → `users` row verified
 - [x] Private Vercel Blob store created; upload with an issued token verified
-- [ ] First deploy: link the repo to Vercel, set env vars, run `npm run db:deploy` on `production`, register the Clerk webhook endpoint and set `CLERK_WEBHOOK_SIGNING_SECRET`
+- [ ] First deploy: link the repo to Vercel, set env vars (list in `README.md`, Deploy), point the Clerk webhook endpoint at `/api/webhooks/clerk`
 - [ ] Role guard (admin, trainer) and trainer-access guard, with the first route that needs them
 - [ ] Zod validation for request bodies, with the first route that accepts one
 - [ ] Seed data for the exercise, equipment and food catalogs

@@ -5,8 +5,8 @@ Scope: the web version (Phase 1). Mobile-specific permissions (camera, gallery, 
 ## In place today
 
 - **Secrets stay server-side.** `LLM_API_KEY` is read only by `ai-service`. `CLERK_SECRET_KEY`, `BLOB_READ_WRITE_TOKEN` and the database URLs are read only by the backend. The browser gets only the Clerk publishable key. All `.env*` files are gitignored; commit only `.env.example`.
-- **Layered network path.** Browser → backend only. Backend CORS allows `CLIENT_URL`; AI service CORS allows only `http://localhost:4000`.
-- **Authentication.** Clerk handles sign-up, login, passwords and sessions. Express runs `clerkMiddleware()` with `authorizedParties: [CLIENT_URL]`, so a session token issued to any other site is rejected. Signed-in routes use `requireUser`, which returns 401 when `getAuth(req).isAuthenticated` is false.
+- **Layered network path.** Browser → backend only. Backend CORS allows only `allowedOrigins()`; AI service CORS allows only `http://localhost:4000`.
+- **Authentication.** Clerk handles sign-up, login, passwords and sessions. Express runs `clerkMiddleware()` with `authorizedParties` set to `allowedOrigins()` (`CLIENT_URL` plus, on Vercel, the deployment's own URLs), so a session token issued to any other site is rejected. Signed-in routes use `requireUser`, which returns 401 when `getAuth(req).isAuthenticated` is false.
 - **Webhook.** `POST /api/webhooks/clerk` verifies the signature with `CLERK_WEBHOOK_SIGNING_SECRET` against the raw body before it touches the database.
 - **Uploads.** `POST /api/uploads/food` issues a short-lived token only to a signed-in user, only for a path inside `food/<their id>/`, only for JPEG, PNG or WebP, at most 10 MB. The Blob store is private: a photo's URL does not open without the server.
 - **Account deletion.** A Clerk `user.deleted` event deletes the user's photos, then the user row; every table they own cascades.
@@ -24,6 +24,7 @@ Scope: the web version (Phase 1). Mobile-specific permissions (camera, gallery, 
 
 ## Gaps to close before any real users
 
+- One database serves local development and the deployed site (`DECISIONS.md` #12), so a local mistake or a migration reset changes live data. Accepted for a university project; split it before real users.
 - No role or trainer-access guard yet. The `role` column and `trainer_access` table exist; the Express checks are written with the first admin or trainer route. Until then no route exposes another user's data.
 - The Clerk webhook endpoint is not registered yet (it needs a public URL). Until it is, a user deleted or renamed in Clerk is not updated in our database.
 - Backend → AI service is unauthenticated. CORS does not stop server-to-server callers. Add a shared secret header or keep `ai-service` off the public network.

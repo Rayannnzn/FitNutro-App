@@ -17,6 +17,7 @@ They import `app` from `src/app.ts` and run with no network: Clerk, the database
 
 | Covered | Expect |
 |---|---|
+| `allowedOrigins()` | localhost by default; the deployment's own URLs on Vercel, without localhost; `CLIENT_URL` added for a custom domain |
 | `GET /api/users/me` signed out | 401 |
 | `GET /api/users/me` signed in | 200 with the user's row |
 | `POST /api/webhooks/clerk` with a bad signature | 400, nothing deleted |

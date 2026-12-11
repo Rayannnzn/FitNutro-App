@@ -31,13 +31,32 @@ vi.mock("../src/db.js", () => ({
   },
 }));
 
-const { app } = await import("../src/app.js");
+const { app, allowedOrigins } = await import("../src/app.js");
 
 const signIn = (userId: string) => (state.auth = { isAuthenticated: true, userId });
 
 beforeEach(() => {
   state.auth = { isAuthenticated: false, userId: null };
   state.deleteMany.mockClear();
+});
+
+describe("allowedOrigins", () => {
+  it("is the local frontend when nothing is set", () => {
+    expect(allowedOrigins({})).toEqual(["http://localhost:3000"]);
+  });
+
+  it("is the deployment's own URLs on Vercel, without localhost", () => {
+    expect(
+      allowedOrigins({ VERCEL_PROJECT_PRODUCTION_URL: "fitnutro.vercel.app", VERCEL_URL: "fitnutro-abc123.vercel.app" }),
+    ).toEqual(["https://fitnutro.vercel.app", "https://fitnutro-abc123.vercel.app"]);
+  });
+
+  it("adds CLIENT_URL, for a custom domain", () => {
+    expect(allowedOrigins({ CLIENT_URL: "https://fitnutro.app", VERCEL_URL: "fitnutro-abc123.vercel.app" })).toEqual([
+      "https://fitnutro.app",
+      "https://fitnutro-abc123.vercel.app",
+    ]);
+  });
 });
 
 describe("GET /api/users/me", () => {

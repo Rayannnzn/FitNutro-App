@@ -17,6 +17,7 @@ Lightweight decision log. Add a row when something is settled; move pending item
 | 9 | 2026-12-11 | Data, auth and storage stack for the web version (AI service excluded): **Neon** Postgres, **Prisma 7** ORM, **Clerk** auth, **Vercel Blob** for food photos, **Zod** request validation. Replaces "Supabase optional" in #4. See table below. | Every piece has a free tier for development. Neon is plain Postgres, so local Docker Postgres keeps working. Clerk has an Expo SDK for Phase 2. Blob sits on the same platform as the deploy. Access control stays in Express (decision #2). |
 | 10 | 2026-12-11 | **Docker is removed.** No `docker-compose.yml`, no Dockerfiles, no local Postgres. Development uses the Neon branch `dev`; `production` is the deploy branch. Replaces #4 and the "Docker locally" part of #9. | One database setup instead of two. A Neon branch is a free, disposable copy with the same Postgres version as production. Cost: development needs a network connection. The files are in git history if a course requirement needs Docker back. |
 | 11 | 2026-12-11 | Schema rules: `users.id` is the Clerk id and other ids are `uuidv7()`; AI and trainer changes to a plan go through `plan_suggestions` or a `PROPOSED` plan; `meal_items` snapshots nutrition; catalog rows are deactivated, not deleted; a user's delete cascades. Blob store is **private**. Prisma driver adapter is `@prisma/adapter-pg`. | Each rule is a PRD requirement made structural (approval before plan changes, estimates that do not shift, trainer permission, privacy of photos). The plain Postgres adapter keeps the code free of anything Neon-specific. |
+| 12 | 2026-12-11 | **One database for everything.** The Neon branch `dev` is used by local development and by the deployed site; the default branch `production` stays empty and unused. Replaces the dev/production split in #10. The backend accepts its own Vercel deployment URLs without configuration (`allowedOrigins()` in `web/backend/src/app.ts`). | University project: one database and one set of env values is simpler to run and to hand over. Cost: local work changes live data, and a `prisma migrate dev` reset would delete it. |
 
 ### Tech stack (decisions #9 to #11)
 
@@ -24,7 +25,7 @@ Lightweight decision log. Add a row when something is settled; move pending item
 |---|---|---|
 | Frontend | React 19 + Vite + Tailwind v4 + React Router 7 + Framer Motion | Vercel |
 | Backend | Express 5 + TypeScript | Vercel |
-| Database | Neon Postgres 18: branch `dev` for development, `production` for deploys | Neon (paid plan if needed) |
+| Database | Neon Postgres 18, branch `dev`: one database for local work and the deployed site (#12) | Neon (paid plan if needed) |
 | ORM | Prisma 7 | Inside the backend on Vercel |
 | Auth | Clerk | Clerk (production keys) |
 | File storage | Vercel Blob, private store | Vercel Blob Pro, or Cloudflare R2 |

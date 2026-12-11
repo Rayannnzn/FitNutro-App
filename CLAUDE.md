@@ -15,7 +15,7 @@ Three services, strictly layered. The browser talks only to the backend; only th
 
 Backend CORS allows `CLIENT_URL` only; AI service CORS allows only `http://localhost:4000`.
 
-- **There is no Docker setup and no local database** (`DECISIONS.md` #10). Development uses the Neon branch `dev`; `production` is the deploy branch.
+- **There is no Docker setup, and one database for everything** (`DECISIONS.md` #10, #12): the Neon branch `dev`, used by local development and by the deployed site. The Neon default branch `production` is empty and unused. This is a university project: do not add a dev/production split or other environment separation unless asked.
 - **Stack (`DECISIONS.md` #9):** Neon Postgres, Prisma 7 ORM, Clerk auth, Vercel Blob (private store) for food photos. Zod is decided but not installed yet: add it with the first route that accepts a request body. Access control stays in Express; trainer permissions live in our own tables.
 - **Delivery order: web first, mobile second.** This repo is the web version. `PRD.md` describes the platform as mobile-first, but implementation starts with the web portal; `MOBILE`-only features are deferred until the web version is done, so do not scaffold mobile code here.
 - Product requirements live in `PRD.md` (76 numbered features, labelled `MOBILE`, `MOBILE + WEB`, `WEB ADMIN/TRAINER`). Hard rules from it: workout-plan changes are suggestions the user must approve; nutrition values are estimates; the chatbot gives no medical diagnoses; trainers only see users who granted permission.
@@ -47,8 +47,7 @@ Copy each service's `.env.example` to `.env` first.
 | Backend dev | `npm run dev` (tsx watch) |
 | Backend build / start | `npm run build` (tsc to `dist/`) / `npm start` |
 | Backend tests | `npm test` (Vitest + supertest, `web/backend/test/`) |
-| Schema change | `npm run db:migrate -- --name <what-changed>` (migrates the `dev` branch, regenerates the client) |
-| Apply migrations elsewhere | `npm run db:deploy` |
+| Schema change | `npm run db:migrate -- --name <what-changed>` (migrates the one shared database, regenerates the client). Never accept a database **reset** prompt: it deletes the live data. |
 | AI service | `python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`, then `uvicorn app.main:app --reload --port 8000` |
 
 `npm run dev` at the repo root starts all three services. Only the backend has tests.
@@ -61,6 +60,6 @@ Copy each service's `.env.example` to `.env` first.
 | Backend | `PORT`, `CLIENT_URL`, `AI_SERVICE_URL`, `DATABASE_URL` (Neon pooled, used by the app), `DATABASE_URL_UNPOOLED` (Neon direct, used by Prisma migrations), `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `BLOB_READ_WRITE_TOKEN` |
 | AI service | `PORT`, `LLM_API_KEY` |
 
-`CLIENT_URL` must be the frontend's origin in every environment: it sets CORS and is the only origin whose Clerk session tokens the backend accepts.
+The backend accepts requests and Clerk session tokens only from `allowedOrigins()` in `src/app.ts`: `CLIENT_URL` (default `http://localhost:3000`) plus, on Vercel, the deployment's own URLs. On Vercel do not set `PORT` or `AI_SERVICE_URL`, and set `CLIENT_URL` only for a custom domain. `.env.example` files are committed templates: never put real values in them.
 
 On Vercel (`vercel.json`, Services), `AI_SERVICE_URL` is injected by a service binding (backend → ai-service); never set it in Vercel env settings. The AI service has no public route.

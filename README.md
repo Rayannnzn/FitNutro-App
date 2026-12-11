@@ -47,14 +47,28 @@ Copy each `.env.example` to `.env` first, then fill in:
 | AI service | http://localhost:8000/health (docs at `/docs`) |
 
 ## Database
-There is no local database. Development uses the Neon branch `dev`, so it needs a network connection; `production` is the deploy branch.
+There is one database for everything: the Neon branch `dev`. Local development and the deployed site both use it, so local work needs a network connection and changes the live data.
 
 The schema is `web/backend/prisma/schema.prisma`. Run these inside `web/backend`:
 
 | Command | Does |
 |---|---|
-| `npm run db:migrate -- --name <what-changed>` | Creates a migration, applies it to `dev`, regenerates the client |
-| `npm run db:deploy` | Applies pending migrations without prompts (for `production`) |
+| `npm run db:migrate -- --name <what-changed>` | Creates a migration, applies it to the database, regenerates the client |
 | `npm test` | Backend tests |
 
-Full stack and hosting: `DECISIONS.md` #9 and #10.
+If `db:migrate` ever offers to **reset** the database, answer no: a reset deletes all data.
+
+## Deploy (Vercel)
+`vercel.json` deploys the three services as one project. Set these in the Vercel project's environment variables, with the same values as your local `.env` files:
+
+| Variable | Used by |
+|---|---|
+| `DATABASE_URL` | backend |
+| `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET` | backend |
+| `BLOB_READ_WRITE_TOKEN` | backend (already present if the Blob store is connected to the project) |
+| `VITE_CLERK_PUBLISHABLE_KEY` | frontend, at build time |
+| `LLM_API_KEY` | ai-service |
+
+Do **not** set `PORT` or `AI_SERVICE_URL` there (Vercel provides both). Set `CLIENT_URL` only for a custom domain; the backend already accepts the deployment's own URLs. After the first deploy, point the Clerk webhook endpoint at `https://<your-domain>/api/webhooks/clerk`.
+
+Full stack and hosting: `DECISIONS.md` #9, #10 and #12.

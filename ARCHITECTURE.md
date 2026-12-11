@@ -18,7 +18,7 @@ Browser ──> web/frontend (React + Vite :3000)      sign-in: Clerk
 Rules the layering enforces:
 
 - The browser talks only to the backend. Only the backend talks to the AI service, so `LLM_API_KEY` lives only in `ai-service/.env`.
-- Backend CORS allows `CLIENT_URL` only (default `http://localhost:3000`), with credentials.
+- Backend CORS allows only `allowedOrigins()` from `src/app.ts`, with credentials: `CLIENT_URL` (default `http://localhost:3000`) plus, on Vercel, the deployment's own URLs. The same list is the only set of origins whose Clerk session tokens are accepted.
 - AI service CORS allows only `http://localhost:4000`.
 - Every backend route is under `/api`; every AI route is under `/ai` except `GET /health`.
 
@@ -54,7 +54,7 @@ See `DECISIONS.md` #9 and #10.
 
 | Layer | Pick | State |
 |---|---|---|
-| Database | Neon Postgres 18, project `FitNutro-App`. Branch `dev` for development, `production` for deploys | `dev` migrated; `production` empty until first deploy |
+| Database | Neon Postgres 18, project `FitNutro-App`, branch `dev`: one database for local work and the deployed site (`DECISIONS.md` #12) | Migrated |
 | ORM | Prisma 7 (`prisma/schema.prisma`, `prisma.config.ts`, migrations in `prisma/migrations`) | Wired |
 | Auth | Clerk app `FitNutro-App`: `@clerk/react` in the frontend, `@clerk/express` (`clerkMiddleware()` + `getAuth(req)`) in the backend | Wired; webhook endpoint is registered in Clerk after the first deploy |
 | File storage | Vercel Blob, private store: backend issues upload tokens, browser uploads directly | Token route wired; store is created in the Vercel dashboard |
@@ -101,7 +101,7 @@ FastAPI, Python 3.12+, uvicorn.
 | backend | `PORT`, `CLIENT_URL`, `AI_SERVICE_URL`, `DATABASE_URL` (Neon pooled), `DATABASE_URL_UNPOOLED` (Neon direct, migrations only), `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `BLOB_READ_WRITE_TOKEN` |
 | ai-service | `PORT`, `LLM_API_KEY` |
 
-`CLIENT_URL` must be the frontend's origin in every environment: it sets CORS and is the only origin whose Clerk session tokens the backend accepts.
+On Vercel, `PORT` and `AI_SERVICE_URL` are provided by the platform and must not be set; `CLIENT_URL` is needed only for a custom domain.
 
 ## Not built yet
 
