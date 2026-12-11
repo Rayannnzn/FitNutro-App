@@ -33,7 +33,7 @@ React 19, Vite, Tailwind v4 (via `@tailwindcss/vite`), React Router 7, `@clerk/r
 
 ## Backend (`web/backend`)
 
-Express 5, TypeScript, NodeNext ESM (local imports need `.js`).
+Express 5, TypeScript compiled to CommonJS (`"type": "commonjs"`; local imports keep the `.js` extension). It must stay CommonJS: Vercel runs the compiled files without the `package.json` that marks ES modules, so ES-module output crashes at startup there (`DECISIONS.md` #13).
 
 - `src/index.ts` loads dotenv and listens on `PORT`.
 - `src/app.ts` wires, in this order: helmet, cors, morgan, `GET /api/health`, the Clerk webhook (needs the raw body, so it sits before `express.json`), `express.json`, `clerkMiddleware`, then `src/routes/index.ts` at `/api`.

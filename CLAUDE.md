@@ -9,7 +9,7 @@ Three services, strictly layered. The browser talks only to the backend; only th
 | Service | Dir | Stack | Port | Route prefix |
 |---|---|---|---|---|
 | Frontend | `web/frontend` | React 19, Vite, Tailwind v4, React Router 7, Clerk (`@clerk/react`) | 3000 | — |
-| Backend | `web/backend` | Express 5, TypeScript (NodeNext ESM), Prisma 7, Clerk (`@clerk/express`), Vercel Blob | 4000 | `/api` |
+| Backend | `web/backend` | Express 5, TypeScript compiled to CommonJS, Prisma 7, Clerk (`@clerk/express`), Vercel Blob | 4000 | `/api` |
 | AI service | `ai-service` | FastAPI, Python 3.12+ | 8000 | `/ai` (+ `/health`) |
 | Postgres | Neon | Postgres 18, project `FitNutro-App` | — | — |
 
@@ -30,7 +30,8 @@ Backend CORS allows `CLIENT_URL` only; AI service CORS allows only `http://local
 
 ## Extension points
 
-- **Backend routes**: mount feature routers in `web/backend/src/routes/index.ts`. `src/app.ts` holds middleware (helmet, cors, morgan, the Clerk webhook, json, `clerkMiddleware`) and `/api/health`; `src/index.ts` only calls `listen`. Layout: `routes/`, `services/`, `middleware/` (`controllers/` is empty). Local imports must use the `.js` extension (NodeNext ESM).
+- **Backend routes**: mount feature routers in `web/backend/src/routes/index.ts`. `src/app.ts` holds middleware (helmet, cors, morgan, the Clerk webhook, json, `clerkMiddleware`) and `/api/health`; `src/index.ts` only calls `listen`. Layout: `routes/`, `services/`, `middleware/` (`controllers/` is empty). Keep the `.js` extension on local imports.
+- **The backend must stay CommonJS** (`"type": "commonjs"` in `web/backend/package.json`, `moduleFormat = "cjs"` in the Prisma generator; `DECISIONS.md` #13). Vercel runs the compiled files without the `package.json` that marks ES modules, so ES-module output crashes at startup with `Cannot use import statement outside a module`. No top-level `await` or `import.meta` in `web/backend/src`.
 - **Signed-in routes**: put `requireUser` from `src/middleware/requireUser.ts` on the route. It returns 401 when signed out and sets `res.locals.user` to our `User` row. There are no role or trainer-access guards yet; write them with the first admin or trainer route.
 - **Uploads**: `POST /api/uploads/food` issues a Blob client token limited to `food/<userId>/`, images, 10 MB. Do not rely on Blob's upload-completed callback (it cannot reach localhost); confirm a file with `head()` before saving a row that points at it.
 - **AI endpoints**: add to the router in `ai-service/app/routers/ai.py`; `app/main.py` includes it.

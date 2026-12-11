@@ -9,8 +9,10 @@
 // - CHECK constraints live in the migration SQL; Prisma cannot express them here.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  // CommonJS, like the rest of the backend: Vercel runs the compiled files without the package.json that marks ES modules.
+  moduleFormat = "cjs"
 }
 
 datasource db {

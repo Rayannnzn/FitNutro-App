@@ -14,7 +14,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "module",
+  "type": "commonjs",
   "dependencies": {
     "@clerk/express": "^2.1.107",
     "@prisma/adapter-pg": "^7.10.1",
