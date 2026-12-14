@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native files and credentials
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Metro
+.metro-health-check*
+
+# Debug logs
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# TypeScript
+*.tsbuildinfo
+
+# Original Expo template backup
+example/
+
+# Generated native folders
+/ios
+/android
+
+# AI development tools
+.claude/
+
+# Testing artifacts
+coverage/
+test-results/
+playwright-report/
+
+# Temporary files
+*.tmp
+*.log
+
+# Files set aside as not part of the app
+_not-app/
