@@ -415,4 +415,82 @@ describe("SCRUM-14 - User Registration", () => {
 
     expect(response.status).toBe(500);
   });
+
+  it("acknowledges a late user.created webhook for a deleted Clerk user", async () => {
+    const userId = "user_deleted_before_creation_webhook";
+
+    // Clerk no longer has this user when the event arrives.
+    state.getUser.mockRejectedValueOnce({ status: 404 });
+
+    const body = JSON.stringify({
+      type: "user.created",
+      data: { id: userId },
+    });
+
+    const messageId = "msg_late_user_created";
+    const timestamp = String(Math.floor(Date.now() / 1000));
+
+    const signature = createHmac("sha256", WEBHOOK_KEY)
+      .update(`${messageId}.${timestamp}.${body}`)
+      .digest("base64");
+
+    const response = await request(app)
+      .post("/api/webhooks/clerk")
+      .set({
+        "content-type": "application/json",
+        "svix-id": messageId,
+        "svix-timestamp": timestamp,
+        "svix-signature": `v1,${signature}`,
+      })
+      .send(body)
+      .expect(200);
+
+    expect(state.getUser).toHaveBeenCalledTimes(1);
+    expect(state.getUser).toHaveBeenCalledWith(userId);
+
+    // A late event must not recreate or modify the deleted user.
+    expect(state.upsert).not.toHaveBeenCalled();
+    expect(state.deleteMany).not.toHaveBeenCalled();
+
+    expect(response.body).toEqual({ received: true });
+  });
+
+  it("acknowledges a late user.updated webhook for a deleted Clerk user", async () => {
+    const userId = "user_deleted_before_update_webhook";
+
+    // Clerk no longer has this user when the event arrives.
+    state.getUser.mockRejectedValueOnce({ status: 404 });
+
+    const body = JSON.stringify({
+      type: "user.updated",
+      data: { id: userId },
+    });
+
+    const messageId = "msg_late_user_updated";
+    const timestamp = String(Math.floor(Date.now() / 1000));
+
+    const signature = createHmac("sha256", WEBHOOK_KEY)
+      .update(`${messageId}.${timestamp}.${body}`)
+      .digest("base64");
+
+    const response = await request(app)
+      .post("/api/webhooks/clerk")
+      .set({
+        "content-type": "application/json",
+        "svix-id": messageId,
+        "svix-timestamp": timestamp,
+        "svix-signature": `v1,${signature}`,
+      })
+      .send(body)
+      .expect(200);
+
+    expect(state.getUser).toHaveBeenCalledTimes(1);
+    expect(state.getUser).toHaveBeenCalledWith(userId);
+
+    // A late event must not recreate or modify the deleted user.
+    expect(state.upsert).not.toHaveBeenCalled();
+    expect(state.deleteMany).not.toHaveBeenCalled();
+
+    expect(response.body).toEqual({ received: true });
+  });
 });
