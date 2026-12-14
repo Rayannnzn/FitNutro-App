@@ -28,6 +28,51 @@ They import `app` from `src/app.ts` and run with no network: Clerk, the database
 
 The correctly signed webhook test also guards the middleware order in `src/app.ts`: it fails if `express.json` ever runs before the webhook route.
 
+### Registration tests (`web/backend/test/registration.test.ts`)
+
+Added for SCRUM-14 — User Registration.
+
+These tests verify the Clerk-to-Neon user synchronization mechanism through the existing Express backend. Clerk, Prisma and external storage operations are mocked.
+
+| Test scenario | Expected result |
+|---|---|
+| Newly registered user accesses `/api/users/me` | 200; missing user is synchronized |
+| Existing user accesses `/api/users/me` | 200; no unnecessary synchronization |
+| Correctly signed `user.created` webhook | 200; user details are passed to Prisma upsert |
+| Correctly signed `user.updated` webhook | 200; updated user details are synchronized |
+| Clerk API failure | 500; no database upsert occurs |
+| Database synchronization failure | 500; profile retrieval does not proceed |
+
+#### Registration configuration
+
+- First and last name collection is enabled and required in the shared Clerk development instance.
+- Email and password authentication are retained.
+- The observed minimum password length is 15 characters.
+- Clerk manages authentication and password storage.
+- Neon stores application-specific user information.
+- No database schema changes or migrations were required.
+
+#### Developer verification results
+
+Results recorded on December 14, 2026, before the final test grouping and formatting correction:
+
+- Manual registration testing: 9 of 9 passed.
+- Existing automated backend tests: 10 of 10 passed.
+- New registration tests: 6 of 6 passed.
+- Total automated backend tests: 16 of 16 passed.
+- Backend TypeScript checking: passed.
+- Frontend linting: 0 warnings and 0 errors.
+- Frontend production build: passed, with a bundle-size warning.
+
+Re-run the backend test suite and TypeScript checking after the final test file corrections, before committing.
+
+#### Limitations
+
+- Automated registration tests use mocked external services.
+- Live Clerk-to-Neon synchronization was verified manually.
+- Independent QA and regression testing remain pending.
+- Backend error responses may require further hardening before production deployment.
+
 ## Smoke checks
 
 With `npm run dev` running at the repo root:
@@ -51,7 +96,7 @@ A Clerk development instance accepts test emails of the form `name+clerk_test@ex
 | `web/frontend` | Vitest + React Testing Library | components, `lib/api.ts` |
 | `ai-service` | pytest + FastAPI `TestClient` | routers, prompt builders |
 
-There are no tests against a real database yet. When one is needed, point `DATABASE_URL` at a throwaway Neon branch.
+There are no automated tests against a real database yet. When one is needed, point `DATABASE_URL` at a throwaway Neon branch.
 
 ## Rules
 
