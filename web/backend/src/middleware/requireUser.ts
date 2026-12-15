@@ -1,3 +1,4 @@
+
 import { getAuth } from "@clerk/express";
 import type { RequestHandler } from "express";
 import { prisma } from "../db.js";
@@ -12,28 +13,55 @@ declare global {
   }
 }
 
-/** 401 unless signed in. Puts our user row on `res.locals.user`. */
-export const requireUser: RequestHandler = async (req, res, next) => {
-  const { isAuthenticated, userId } = getAuth(req);
+export const requireUser: RequestHandler = async (
+  req,
+  res,
+  next
+) => {
+  // Prevent caching of protected account information.
+  res.setHeader("Cache-Control", "no-store");
 
-  if (!isAuthenticated) {
-    res.status(401).json({ error: "Not signed in" });
+  try {
+    const { isAuthenticated, userId } = getAuth(req);
+
+    // Reject missing or invalid authentication.
+    if (!isAuthenticated || !userId) {
+      res.status(401).json({
+        error: "Not signed in",
+      });
+      return;
+    }
+
+    // Retrieve the authenticated user from Neon.
+    let user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    // Synchronize with Clerk if the user is missing.
+    if (!user) {
+      user = await syncUser(userId);
+    }
+
+    // Reject accounts that cannot be synchronized.
+    if (!user) {
+      res.status(401).json({
+        error: "Not signed in",
+      });
+      return;
+    }
+
+    // Make the authenticated user available to routes.
+    res.locals.user = user;
+
+  } catch {
+    // Do not expose credentials or internal errors.
+    console.error("Authentication service failure");
+
+    res.status(500).json({
+      error: "Unable to authenticate user",
+    });
     return;
   }
-
-  // The Clerk webhook can lag the first request after sign-up,
-  // and never reaches localhost, so create on demand.
-  const user =
-    (await prisma.user.findUnique({ where: { id: userId } })) ??
-    (await syncUser(userId));
-
-  if (!user) {
-    // Deleted in Clerk while the session token was still valid.
-    res.status(401).json({ error: "Not signed in" });
-    return;
-  }
-
-  res.locals.user = user;
 
   next();
 };

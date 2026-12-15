@@ -295,3 +295,107 @@ describe("POST /api/uploads/food", () => {
     );
   });
 });
+
+
+describe("SCRUM-94 - Authentication and Sessions", () => {
+  it("rejects unauthorized access without querying the user database", async () => {
+    const response = await request(app)
+      .get("/api/users/me")
+      .expect(401);
+
+    expect(response.body).toEqual({
+      error: "Not signed in",
+    });
+
+    expect(state.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("retrieves only the authenticated user's account", async () => {
+    signIn("user_a");
+
+    const response = await request(app)
+      .get("/api/users/me?userId=user_b")
+      .expect(200);
+
+    expect(response.body.id).toBe("user_a");
+
+    expect(state.findUnique).toHaveBeenCalledWith({
+      where: { id: "user_a" },
+    });
+  });
+
+  it("rejects access after authentication is lost", async () => {
+    signIn("user_a");
+
+    await request(app)
+      .get("/api/users/me")
+      .expect(200);
+
+    state.auth = {
+      isAuthenticated: false,
+      userId: null,
+    };
+
+    await request(app)
+      .get("/api/users/me")
+      .expect(401);
+  });
+});
+
+
+describe("SCRUM-15 - Authentication Security", () => {
+
+  it("rejects authentication without a user ID", async () => {
+    state.auth = {
+      isAuthenticated: true,
+      userId: null,
+    };
+
+    await request(app)
+      .get("/api/users/me")
+      .expect(401);
+
+    expect(state.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("prevents caching of protected account data", async () => {
+    signIn("user_a");
+
+    const response = await request(app)
+      .get("/api/users/me")
+      .expect(200);
+
+    expect(response.headers["cache-control"])
+      .toBe("no-store");
+  });
+
+  it("returns a safe error when the database fails", async () => {
+    signIn("user_a");
+
+    state.findUnique.mockRejectedValueOnce(
+      new Error("Internal database failure")
+    );
+
+    const response = await request(app)
+      .get("/api/users/me")
+      .expect(500);
+
+    expect(response.body).toEqual({
+      error: "Unable to authenticate user",
+    });
+
+    expect(response.text)
+      .not.toContain("Internal database failure");
+  });
+
+  it("prevents access to another user's account", async () => {
+    signIn("user_a");
+
+    const response = await request(app)
+      .get("/api/users/me?userId=user_b")
+      .expect(200);
+
+    expect(response.body.id).toBe("user_a");
+  });
+
+});
