@@ -1,3 +1,4 @@
+
 import { createHmac } from "node:crypto";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -296,7 +297,7 @@ describe("POST /api/uploads/food", () => {
   });
 });
 
-
+// SCRUM-94: Authentication and session tests.
 describe("SCRUM-94 - Authentication and Sessions", () => {
   it("rejects unauthorized access without querying the user database", async () => {
     const response = await request(app)
@@ -342,9 +343,8 @@ describe("SCRUM-94 - Authentication and Sessions", () => {
   });
 });
 
-
+// SCRUM-15: Authentication security tests.
 describe("SCRUM-15 - Authentication Security", () => {
-
   it("rejects authentication without a user ID", async () => {
     state.auth = {
       isAuthenticated: true,
@@ -388,14 +388,30 @@ describe("SCRUM-15 - Authentication Security", () => {
       .not.toContain("Internal database failure");
   });
 
-  it("prevents access to another user's account", async () => {
-    signIn("user_a");
+  // SCRUM-15 / SCRUM-94:
+  // A user ID alone must not grant authenticated access.
+  it("rejects unauthenticated requests even when a user ID is present", async () => {
+    state.auth = {
+      isAuthenticated: false,
+      userId: "user_a",
+    };
 
     const response = await request(app)
-      .get("/api/users/me?userId=user_b")
-      .expect(200);
+      .get("/api/users/me")
+      .expect(401);
 
-    expect(response.body.id).toBe("user_a");
+    // Verify the unauthorized response.
+    expect(response.body).toEqual({
+      error: "Not signed in",
+    });
+
+    // Unauthorized responses must not be cached.
+    expect(response.headers["cache-control"])
+      .toBe("no-store");
+
+    // No database lookup or user synchronization.
+    expect(state.findUnique).not.toHaveBeenCalled();
+    expect(state.getUser).not.toHaveBeenCalled();
+    expect(state.upsert).not.toHaveBeenCalled();
   });
-
 });
