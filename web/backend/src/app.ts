@@ -19,6 +19,12 @@ export function allowedOrigins(env: NodeJS.ProcessEnv = process.env): string[] {
 }
 
 const origins = allowedOrigins();
+if (
+  process.env.NODE_ENV !== "production" &&
+  process.env.EXPO_WEB_ORIGIN === "http://localhost:8081"
+) {
+  origins.push("http://localhost:8081");
+}
 
 export const app = express();
 
