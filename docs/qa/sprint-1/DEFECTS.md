@@ -89,3 +89,61 @@ Dependency vulnerabilities require further review.
 No forced dependency upgrades were performed.
 These observations are not yet confirmed application
 security defects.
+
+---
+
+## OBS-002 - Temporary Token Validity After Logout
+
+- Reported By: Abdullah Khan
+- Related QA Task: SCRUM-95
+- Related Development Task: SCRUM-94
+- Category: Session Security
+- Status: Security Review Required
+
+### Actual Result
+
+The active Clerk session became false after logout.
+
+The previously issued token returned HTTP 200
+approximately 2 seconds after logout and HTTP 401
+after another 90 seconds.
+
+### Impact
+
+A previously issued token can temporarily retain
+access to the tested protected endpoint after logout.
+
+### Recommendation
+
+Review token lifetime and session revocation
+requirements. If immediate invalidation is required,
+implement appropriate server-side enforcement.
+
+---
+
+## OBS-003 - Potential Account Enumeration
+
+- Reported By: Abdullah Khan
+- Related QA Task: SCRUM-95
+- Category: Authentication Security
+- Status: Security Review Required
+
+### Actual Result
+
+An unregistered email displays:
+Couldn't find your account.
+
+An incorrect password displays:
+Password is incorrect.
+
+### Impact
+
+Different authentication error messages may reveal
+whether an email address is registered.
+
+### Recommendation
+
+Review Clerk authentication settings, rate limits
+and generic error-message options before production.
+
+Exploitability has not been independently established.
