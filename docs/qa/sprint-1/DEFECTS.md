@@ -147,3 +147,80 @@ Review Clerk authentication settings, rate limits
 and generic error-message options before production.
 
 Exploitability has not been independently established.
+
+---
+
+## OBS-005 - Technical Onboarding Network Error
+
+- Reported By: Abdullah Khan
+- Related QA Task: SCRUM-101
+- Related Development Task: SCRUM-100
+- Component: Mobile Onboarding
+- Suggested Severity: Low
+- Status: Open - Usability Review
+
+### Steps to Reproduce
+
+1. Proceed to the onboarding review screen.
+2. Select valid fitness preferences.
+3. Stop the local backend.
+4. Click Complete Setup.
+
+### Actual Result
+
+The application displays Failed to fetch.
+
+Selected preferences remain intact and the
+submission can be retried.
+
+### Expected Result
+
+Display a clear, user-friendly connection error.
+
+### Recommended Resolution
+
+Replace the technical network error with:
+
+Unable to connect to the server. Please try again.
+
+### Retesting Requirements
+
+Verify error handling, preference preservation
+and successful submission after backend recovery.
+
+---
+
+## OBS-006 - Placeholder Dashboard Information
+
+- Reported By: Abdullah Khan
+- Related QA Tasks: SCRUM-101 and SCRUM-98
+- Related Development Task: SCRUM-96
+- Component: Mobile Dashboard
+- Classification: Integration Observation
+- Status: Scope Review Required
+
+### Actual Result
+
+After successful onboarding, the dashboard
+displays the name Alex and sample fitness
+statistics.
+
+The selected experience level was Intermediate,
+while the dashboard displayed a beginner workout.
+
+### Expected Result
+
+When personalization is implemented, dashboard
+information should reflect the authenticated
+user and their saved preferences.
+
+### Recommendation
+
+Confirm whether the values are intentional
+Sprint 1 placeholders.
+
+Replace them with real user-specific information
+during the appropriate integration sprint.
+
+This is not classified as a blocking Sprint 1
+defect without confirmation of the required scope.
