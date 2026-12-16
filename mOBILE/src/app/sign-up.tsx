@@ -23,6 +23,10 @@ import { colors, fonts, space, radius } from '@/theme/tokens';
 
 const RESEND_COOLDOWN = 30;
 
+// shortcut: copy of the Clerk instance's minimum, update it if the Clerk password policy changes.
+const MIN_PASSWORD_LENGTH = 15;
+const PASSWORD_HINT = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+
 // Extract useful error messages from Clerk.
 function getClerkError(
   error: unknown,
@@ -156,9 +160,9 @@ export default function SignUpScreen() {
       return;
     }
 
-    if (password.length < 8) {
+    if (password.length < MIN_PASSWORD_LENGTH) {
       setError(
-        'Password must contain at least 8 characters.'
+        `Password must contain at least ${MIN_PASSWORD_LENGTH} characters.`
       );
       return;
     }
@@ -441,8 +445,13 @@ export default function SignUpScreen() {
               Password
             </Text>
 
+            <Text style={styles.subtitle}>
+              {PASSWORD_HINT}
+            </Text>
+
             <TextInput
               style={styles.input}
+              accessibilityHint={PASSWORD_HINT}
               value={password}
               onChangeText={setPassword}
               placeholder="Create a password"
