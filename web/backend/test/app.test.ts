@@ -1,3 +1,4 @@
+
 import { createHmac } from "node:crypto";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -293,5 +294,124 @@ describe("POST /api/uploads/food", () => {
     expect(res.body.clientToken).toMatch(
       /^vercel_blob_client_/,
     );
+  });
+});
+
+// SCRUM-94: Authentication and session tests.
+describe("SCRUM-94 - Authentication and Sessions", () => {
+  it("rejects unauthorized access without querying the user database", async () => {
+    const response = await request(app)
+      .get("/api/users/me")
+      .expect(401);
+
+    expect(response.body).toEqual({
+      error: "Not signed in",
+    });
+
+    expect(state.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("retrieves only the authenticated user's account", async () => {
+    signIn("user_a");
+
+    const response = await request(app)
+      .get("/api/users/me?userId=user_b")
+      .expect(200);
+
+    expect(response.body.id).toBe("user_a");
+
+    expect(state.findUnique).toHaveBeenCalledWith({
+      where: { id: "user_a" },
+    });
+  });
+
+  it("rejects access after authentication is lost", async () => {
+    signIn("user_a");
+
+    await request(app)
+      .get("/api/users/me")
+      .expect(200);
+
+    state.auth = {
+      isAuthenticated: false,
+      userId: null,
+    };
+
+    await request(app)
+      .get("/api/users/me")
+      .expect(401);
+  });
+});
+
+// SCRUM-15: Authentication security tests.
+describe("SCRUM-15 - Authentication Security", () => {
+  it("rejects authentication without a user ID", async () => {
+    state.auth = {
+      isAuthenticated: true,
+      userId: null,
+    };
+
+    await request(app)
+      .get("/api/users/me")
+      .expect(401);
+
+    expect(state.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("prevents caching of protected account data", async () => {
+    signIn("user_a");
+
+    const response = await request(app)
+      .get("/api/users/me")
+      .expect(200);
+
+    expect(response.headers["cache-control"])
+      .toBe("no-store");
+  });
+
+  it("returns a safe error when the database fails", async () => {
+    signIn("user_a");
+
+    state.findUnique.mockRejectedValueOnce(
+      new Error("Internal database failure")
+    );
+
+    const response = await request(app)
+      .get("/api/users/me")
+      .expect(500);
+
+    expect(response.body).toEqual({
+      error: "Unable to authenticate user",
+    });
+
+    expect(response.text)
+      .not.toContain("Internal database failure");
+  });
+
+  // SCRUM-15 / SCRUM-94:
+  // A user ID alone must not grant authenticated access.
+  it("rejects unauthenticated requests even when a user ID is present", async () => {
+    state.auth = {
+      isAuthenticated: false,
+      userId: "user_a",
+    };
+
+    const response = await request(app)
+      .get("/api/users/me")
+      .expect(401);
+
+    // Verify the unauthorized response.
+    expect(response.body).toEqual({
+      error: "Not signed in",
+    });
+
+    // Unauthorized responses must not be cached.
+    expect(response.headers["cache-control"])
+      .toBe("no-store");
+
+    // No database lookup or user synchronization.
+    expect(state.findUnique).not.toHaveBeenCalled();
+    expect(state.getUser).not.toHaveBeenCalled();
+    expect(state.upsert).not.toHaveBeenCalled();
   });
 });
