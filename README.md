@@ -33,9 +33,8 @@ It brings exercise feedback, personal workout plans and food tracking into one a
   <a href="./TASKS.md">roadmap</a>
 </p>
 
-![FitNutro app design: the home dashboard, a live squat analysis with body tracking, and a recognized meal with estimated calories](./docs/assets/hero.png)
 
-<p align="center"><sub>App design from our Figma file. See <a href="#project-status">project status</a> for what is built so far.</sub></p>
+![FitNutro app design: the home dashboard, a live squat analysis with body tracking, and a recognized meal with estimated calories](./docs/assets/hero.png)
 
 ## Why FitNutro?
 
@@ -51,35 +50,31 @@ FitNutro answers each one with a focused AI module, on top of one shared account
 
 | Module | What it does |
 |---|---|
-| 🎯 **RepWise AI** | Uses the phone camera to detect body position, count reps and sets, and give simple form feedback |
-| 🏋️ **GymIQ** | Builds a weekly workout plan from your goals, experience, equipment and available days |
-| 🥗 **MacroLens** | Recognizes food from a photo, lets you confirm the item and portion, then estimates calories and macros |
-| 📈 **Progress** | Workout history, calendar, weekly reports, and nutrition and goal charts |
-| 💬 **AI Chatbot** | Answers questions about the app, your workouts and your nutrition numbers |
-| 💡 **Explainable AI** | Shows why a change was suggested and lets you accept or reject it |
-| 🛠️ **Admin & Trainer portal** | Manages exercises, foods, feedback and trainer accounts (scope is tentative) |
+|  **RepWise AI** | Uses the phone camera to detect body position, count reps and sets, and give simple form feedback |
+|  **GymIQ** | Builds a weekly workout plan from your goals, experience, equipment and available days |
+|  **MacroLens** | Recognizes food from a photo, lets you confirm the item and portion, then estimates calories and macros |
+|  **Progress** | Workout history, calendar, weekly reports, and nutrition and goal charts |
+|  **AI Chatbot** | Answers questions about the app, your workouts and your nutrition numbers |
+|  **Explainable AI** | Shows why a change was suggested and lets you accept or reject it |
+|  **Admin & Trainer portal** | Manages exercises, foods, feedback and trainer accounts (scope is tentative) |
 
 These are the product's 76 planned features, grouped by module. The next section shows what is built so far.
 
-[📋 See all 76 features →](./PRD.md)
-
 ## Project status
 
-FitNutro is a Final Year Project in active development. The foundation is working; the AI modules come next.
+FitNutro is a Project in active development. The foundation is working; the AI modules come next.
 
 | Area | Status | Available today |
 |---|---|---|
-| Accounts | ✅ Working | Sign-up, sign-in and sign-out on web and mobile, synced to the database |
-| Onboarding | ✅ Working on mobile | Choose a fitness goal and experience level, saved to your account |
-| Database | ✅ Working | 32 tables covering every product area |
-| Mobile navigation | ✅ Working | Home and module tabs. The home screen shows sample data |
-| Food photo upload | 🚧 In progress | The backend issues secure upload tokens. There is no upload screen yet |
-| Web dashboard | 🚧 In progress | A signed-in placeholder page |
-| RepWise AI, GymIQ, MacroLens | 📅 Planned | Placeholder screens on mobile |
-| Chatbot, progress, explainable AI | 📅 Planned | Database tables only |
-| Admin & Trainer portal | 📅 Planned | Database tables only |
-
-[🗺️ See the roadmap →](./TASKS.md)
+| Accounts |  Working | Sign-up, sign-in and sign-out on web and mobile, synced to the database |
+| Onboarding |  Working on mobile | Choose a fitness goal and experience level, saved to your account |
+| Database |  Working | 32 tables covering every product area |
+| Mobile navigation |  Working | Home and module tabs. The home screen shows sample data |
+| Food photo upload |  In progress | The backend issues secure upload tokens. There is no upload screen yet |
+| Web dashboard |  In progress | A signed-in placeholder page |
+| RepWise AI, GymIQ, MacroLens |  Planned | Placeholder screens on mobile |
+| Chatbot, progress, explainable AI |  Planned | Database tables only |
+| Admin & Trainer portal |  Planned | Database tables only |
 
 ## Get started
 
@@ -126,9 +121,6 @@ docker compose up --build -V
 | AI service | http://localhost:8000/health (API docs at [`/docs`](http://localhost:8000/docs)) |
 
 All four services reload when you edit their code. Run the same command after every `git pull`, so changed dependencies are installed.
-
-> [!WARNING]
-> There is no local database. Everyone, including the deployed site, shares one live Neon database, so local changes affect real data.
 
 <details>
 <summary><b>Docker tips: logs, restarts and stopping</b></summary>
@@ -234,7 +226,7 @@ FitNutro-App/
 └── docker-compose.yml   Local development
 ```
 
-[🏗️ Read the full architecture →](./ARCHITECTURE.md)
+[ Read the full architecture →](./ARCHITECTURE.md)
 
 ## Safe by design
 
@@ -246,7 +238,7 @@ FitNutro gives health-related suggestions, so these rules apply to every feature
 - **Trainers need your permission.** They only see users who granted them access.
 - **Photos stay private.** Food photos go to a private store, in a folder only for your account.
 
-[🔒 Read the security notes →](./SECURITY.md)
+[ Read the security notes →](./SECURITY.md)
 
 ## Development
 
@@ -288,9 +280,6 @@ docker compose exec backend npm run db:migrate -- --name <what-changed>
 
 Without Docker, run `npm run db:migrate -- --name <what-changed>` inside `web/backend`.
 
-> [!CAUTION]
-> If `db:migrate` ever offers to **reset** the database, answer no. A reset deletes everyone's data.
-
 ### Deploy (Vercel)
 
 [`vercel.json`](./vercel.json) deploys the frontend, backend and AI service as one project.
@@ -309,10 +298,6 @@ Set these in the Vercel project's environment variables, with the same values as
 | `BLOB_READ_WRITE_TOKEN` | backend (already present if the Blob store is connected to the project) |
 | `VITE_CLERK_PUBLISHABLE_KEY` | frontend, at build time |
 | `LLM_API_KEY` | ai-service |
-
-Do **not** set `PORT` or `AI_SERVICE_URL` there (Vercel provides both). Set `CLIENT_URL` only for a custom domain; the backend already accepts the deployment's own URLs. After the first deploy, point the Clerk webhook endpoint at `https://<your-domain>/api/webhooks/clerk`.
-
-Full stack and hosting: [`DECISIONS.md`](./DECISIONS.md) #9, #10, #12 and #15.
 
 </details>
 
