@@ -2,7 +2,7 @@
 
 ## Current state
 
-Only the backend has a test runner. Run these commands from the repository root:
+The backend has unit tests and `e2e/` has browser tests. Run these commands from the repository root:
 
 ```bash
 npm --prefix web/backend test          # Vitest + supertest
@@ -28,6 +28,24 @@ They import `app` from `src/app.ts` and run with no network: Clerk, the database
 | `POST /api/uploads/food` for the user's own folder | 200 with a client token |
 
 The correctly signed webhook test also guards the middleware order in `src/app.ts`: it fails if `express.json` ever runs before the webhook route.
+
+### Native Expo sign-in and coverage
+
+`web/backend/test/native-dev-auth.test.ts` sends real signed session tokens through the real Clerk middleware (no Clerk mock, no network). It covers the development-only path that accepts native Expo tokens, which have no `azp` claim, on `/api/onboarding`.
+
+```bash
+cd web/backend && npx vitest run --coverage   # fails below 95%
+```
+
+### Browser tests (`e2e/`)
+
+Playwright runs the real backend, web frontend and Expo app (as a web page at phone size). Clerk's hosted script is replaced by a stand-in and the database by an in-memory one, so the shared Neon database is never touched. Port 8081 must be free. The `api` tests imitate a native app's requests; nothing here runs on a device or emulator.
+
+```bash
+cd e2e && npm ci && npx playwright install chromium && npm test
+```
+
+To use the installed Chrome instead of downloading Chromium, set `E2E_CHANNEL=chrome`.
 
 ### Registration tests (`web/backend/test/registration.test.ts`)
 
