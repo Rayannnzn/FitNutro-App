@@ -41,6 +41,38 @@ app.use("/api/webhooks", webhooksRouter);
 
 app.use(express.json());
 // authorizedParties: only session tokens issued to our own frontend are accepted.
-app.use(clerkMiddleware({ authorizedParties: origins }));
+const webAuth = clerkMiddleware({
+  authorizedParties: origins,
+});
+
+const nativeDevAuth = clerkMiddleware();
+
+app.use((req, res, next) => {
+  const authorization = req.headers.authorization;
+
+  if (
+    process.env.NODE_ENV === "development" &&
+    process.env.ALLOW_NATIVE_EXPO_DEV === "true" &&
+    req.path === "/api/onboarding" &&
+    authorization?.startsWith("Bearer ") &&
+    !req.headers.origin &&
+    !req.headers.cookie
+  ) {
+    try {
+      const token = authorization.slice(7);
+      const payload = JSON.parse(
+        Buffer.from(token.split(".")[1], "base64url").toString()
+      );
+
+      if (payload.azp === undefined) {
+        return nativeDevAuth(req, res, next);
+      }
+    } catch {
+      // Continue with strict authentication
+    }
+  }
+
+  return webAuth(req, res, next);
+});
 
 app.use("/api", router);

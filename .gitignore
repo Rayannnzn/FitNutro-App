@@ -14,3 +14,4 @@ __pycache__/
 web/backend/src/generated/
 .vercel
 .clerk/
+coverage/
