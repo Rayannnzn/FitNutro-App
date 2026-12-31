@@ -93,6 +93,9 @@ function RootNavigation() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="workout" />
+        <Stack.Screen name="fitness-goal" />
+        <Stack.Screen name="fitness-questions" />
+        <Stack.Screen name="exercise-suggestions" />
         <Stack.Screen name="macrolens" />
         <Stack.Screen name="repwise-ai" />
       </Stack.Protected>
