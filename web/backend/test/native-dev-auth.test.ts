@@ -19,6 +19,8 @@ vi.mock("../src/db.js", () => ({
     },
     userProfile: { findUnique: async () => null },
     exercise: { findMany: async () => [] },
+    goal: { findFirst: async () => null },
+    fitnessAssessment: { findFirst: async () => null },
   },
 }));
 
@@ -86,6 +88,12 @@ describe("native Expo tokens (no azp claim)", () => {
     const res = await get(await loadApp(), "/api/exercises/suggestions", token());
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
+  });
+
+  it("are accepted on /api/fitness-assessment", async () => {
+    const res = await get(await loadApp(), "/api/fitness-assessment", token());
+    expect(res.status).toBe(200);
+    expect(res.body).toBeNull();
   });
 
   it("are rejected on the new routes when the flag is off", async () => {

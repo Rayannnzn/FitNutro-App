@@ -9,7 +9,7 @@ load('tsx/cjs')
 
 const users = new Map()
 const row = (id) => {
-  if (!users.has(id)) users.set(id, { user: { id, email: `${id}@example.test`, firstName: 'Test', role: 'USER' }, profile: null, goals: [] })
+  if (!users.has(id)) users.set(id, { user: { id, email: `${id}@example.test`, firstName: 'Test', role: 'USER' }, profile: null, goals: [], assessments: [] })
   return users.get(id)
 }
 
@@ -34,13 +34,17 @@ const prisma = {
     },
   },
   goal: {
-    findFirst: async ({ where }) => row(where.userId).goals.find((g) => g.type === where.type && g.status === where.status) ?? null,
+    findFirst: async ({ where }) => row(where.userId).goals.findLast((g) => (!where.type || g.type === where.type) && g.status === where.status) ?? null,
     create: async ({ data }) => void row(data.userId).goals.push({ status: 'ACTIVE', ...data }),
     updateMany: async ({ where, data }) => {
       const others = row(where.userId).goals.filter((g) => g.status === where.status && g.type !== where.type.not)
       others.forEach((g) => Object.assign(g, data))
       return { count: others.length }
     },
+  },
+  fitnessAssessment: {
+    findFirst: async ({ where }) => row(where.userId).assessments.at(-1) ?? null,
+    create: async ({ data }) => void row(data.userId).assessments.push(data),
   },
   exercise: {
     findMany: async () =>

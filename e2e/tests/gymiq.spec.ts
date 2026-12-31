@@ -46,13 +46,34 @@ test('SCRUM-103: one user never sees the goal of another', async ({ page, baseUR
   expect((await (await page.request.get('/api/onboarding', { headers: headers(two) })).json()).goals).toEqual([])
 })
 
-// Until the filters of SCRUM-109 exist, the API suggests nothing.
-test('SCRUM-110: the suggestions page loads and says that nothing matches', async ({ page, baseURL }) => {
+test('SCRUM-109: without a goal and answers, the suggestions page says that nothing matches', async ({ page, baseURL }) => {
   await signIn(page, baseURL, 'suggest_a')
   const response = page.waitForResponse((r) => r.url().endsWith('/api/exercises/suggestions'))
   await page.goto('/gymiq/suggestions')
   expect((await response).status()).toBe(200)
   await expect(page.getByText('No matching exercises')).toBeVisible()
+})
+
+test('SCRUM-106, SCRUM-109: saved answers survive a refresh and decide which exercises are shown', async ({ page, baseURL }) => {
+  await signIn(page, baseURL, 'answers_a')
+  await page.goto('/gymiq/goal')
+  await page.getByRole('radio', { name: 'Lose Weight' }).check({ force: true })
+  await page.getByRole('button', { name: 'Continue' }).click()
+
+  const chips = [['radio', 'Beginner'], ['checkbox', 'Bodyweight'], ['radio', '3 days'], ['radio', '45 min']] as const
+  for (const [role, name] of chips) await page.getByRole(role, { name }).check({ force: true })
+  await page.getByRole('button', { name: 'See my exercises' }).click()
+
+  await expect(page).toHaveURL(/\/gymiq\/suggestions/)
+  await expect(page.getByRole('checkbox')).toHaveCount(3)
+  for (const name of ['Bodyweight squat', 'Reverse lunge', 'Marching in place']) {
+    await expect(page.getByRole('checkbox', { name })).toBeVisible()
+  }
+
+  await page.goto('/gymiq/questions')
+  await page.reload()
+  for (const [role, name] of chips) await expect(page.getByRole(role, { name })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Dumbbells' })).not.toBeChecked()
 })
 
 test('SCRUM-110: exercises from the API are shown and can be selected', async ({ page, baseURL }) => {
