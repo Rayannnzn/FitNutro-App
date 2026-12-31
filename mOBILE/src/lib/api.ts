@@ -24,7 +24,7 @@ export type OnboardingStatus = {
   goals: FitnessGoal[];
 };
 
-async function api<T>(
+export async function api<T>(
   path: string,
   getToken: GetToken,
   options: RequestInit = {},
