@@ -47,13 +47,21 @@ const webAuth = clerkMiddleware({
 
 const nativeDevAuth = clerkMiddleware();
 
+// The routes the native app calls. Everything else keeps the strict check, also in development.
+const nativeDevPaths = [
+  "/api/onboarding",
+  "/api/goals",
+  "/api/fitness-assessment",
+  "/api/exercises/suggestions",
+];
+
 app.use((req, res, next) => {
   const authorization = req.headers.authorization;
 
   if (
     process.env.NODE_ENV === "development" &&
     process.env.ALLOW_NATIVE_EXPO_DEV === "true" &&
-    req.path === "/api/onboarding" &&
+    nativeDevPaths.includes(req.path) &&
     authorization?.startsWith("Bearer ") &&
     !req.headers.origin &&
     !req.headers.cookie
