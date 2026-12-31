@@ -3,6 +3,10 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { SignInPage, SignUpPage } from './pages/Auth'
 import Dashboard from './pages/Dashboard'
 import Home from './pages/Home'
+import { GymIQLayout } from './components/gymiq/GymIQLayout'
+import Goal from './pages/gymiq/Goal'
+import Questions from './pages/gymiq/Questions'
+import Suggestions from './pages/gymiq/Suggestions'
 
 /** Signed-out visitors are sent to sign in. Nest every signed-in page under this route. */
 function Protected() {
@@ -21,6 +25,12 @@ export default function App() {
         <Route path="/sign-up/*" element={<SignUpPage />} />
         <Route element={<Protected />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/gymiq" element={<GymIQLayout />}>
+            <Route index element={<Navigate to="goal" replace />} />
+            <Route path="goal" element={<Goal />} />
+            <Route path="questions" element={<Questions />} />
+            <Route path="suggestions" element={<Suggestions />} />
+          </Route>
         </Route>
       </Routes>
     </BrowserRouter>

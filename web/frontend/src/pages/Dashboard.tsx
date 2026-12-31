@@ -1,5 +1,6 @@
 import { UserButton } from '@clerk/react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 
 type Me = {
@@ -37,6 +38,12 @@ export default function Dashboard() {
         ) : (
           <p className="text-fog">Loading your account…</p>
         )}
+        <Link
+          to="/gymiq/goal"
+          className="mt-8 inline-flex min-h-11 items-center rounded-full bg-lime px-6 text-[15px] font-semibold text-ink transition-colors duration-200 hover:bg-paper"
+        >
+          Open GymIQ
+        </Link>
       </div>
     </main>
   )
