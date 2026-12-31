@@ -18,6 +18,7 @@ vi.mock("../src/db.js", () => ({
       findUniqueOrThrow: async () => ({ profile: null, goals: [] }),
     },
     userProfile: { findUnique: async () => null },
+    exercise: { findMany: async () => [] },
   },
 }));
 
@@ -74,6 +75,23 @@ describe("native Expo tokens (no azp claim)", () => {
       .set("authorization", `Bearer ${token()}`)
       .send({ goal: "NOPE" });
     expect(res.status).toBe(400);
+  });
+
+  it("are accepted on /api/goals: an invalid body reaches validation", async () => {
+    const res = await request(await loadApp()).put("/api/goals").set("authorization", `Bearer ${token()}`).send({});
+    expect(res.status).toBe(400);
+  });
+
+  it("are accepted on /api/exercises/suggestions", async () => {
+    const res = await get(await loadApp(), "/api/exercises/suggestions", token());
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+  });
+
+  it("are rejected on the new routes when the flag is off", async () => {
+    const app = await loadApp({ ALLOW_NATIVE_EXPO_DEV: "false" });
+    expect((await get(app, "/api/exercises/suggestions", token())).status).toBe(401);
+    expect((await request(app).put("/api/goals").set("authorization", `Bearer ${token()}`).send({})).status).toBe(401);
   });
 
   it.each([

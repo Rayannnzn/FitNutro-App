@@ -17,7 +17,7 @@ Backend CORS allows `CLIENT_URL` only; AI service CORS allows only `http://local
 
 - **Docker is for local development only** (`DECISIONS.md` #15): `docker compose up --build -V` starts all services with hot reload, using each service's `.env`. Keep the `Dockerfile.dev` names, and never add a Postgres container or an automatic migration.
 - **One database for everything** (`DECISIONS.md` #12): the Neon branch `dev`, used by local development and by the deployed site. The Neon default branch `production` is empty and unused. This is a university project: do not add a dev/production split or other environment separation unless asked.
-- **Stack (`DECISIONS.md` #9):** Neon Postgres, Prisma 7 ORM, Clerk auth, Vercel Blob (private store) for food photos. Zod is decided but not installed yet: add it with the first route that accepts a request body. Access control stays in Express; trainer permissions live in our own tables.
+- **Stack (`DECISIONS.md` #9):** Neon Postgres, Prisma 7 ORM, Clerk auth, Vercel Blob (private store) for food photos. Validate request bodies with Zod (example: `src/routes/goals.ts`). Access control stays in Express; trainer permissions live in our own tables.
 - **Delivery order: web first, mobile second.** This repo is the web version. `PRD.md` describes the platform as mobile-first, but implementation starts with the web portal; `MOBILE`-only features are deferred until the web version is done, so do not scaffold mobile code here.
 - Product requirements live in `PRD.md` (76 numbered features, labelled `MOBILE`, `MOBILE + WEB`, `WEB ADMIN/TRAINER`). Hard rules from it: workout-plan changes are suggestions the user must approve; nutrition values are estimates; the chatbot gives no medical diagnoses; trainers only see users who granted permission.
 
@@ -51,6 +51,7 @@ Copy each service's `.env.example` to `.env` first.
 | Backend type-check | `npm run typecheck` (tsc, emits nothing) |
 | Backend tests | `npm test` (Vitest + supertest, `web/backend/test/`) |
 | Schema change | `npm run db:migrate -- --name <what-changed>` (migrates the one shared database, regenerates the client). Never accept a database **reset** prompt: it deletes the live data. |
+| Exercise catalog | `npm run db:seed-exercises` (adds missing entries of `src/data/exercise-catalog.ts` to the one shared database; never edits existing rows) |
 | AI service | `python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`, then `uvicorn app.main:app --reload --port 8000` |
 
 `docker compose up --build -V` at the repo root starts everything including mobile; `npm run dev` there starts the three web services without Docker. Only the backend has tests.

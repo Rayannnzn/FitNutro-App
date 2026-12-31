@@ -34,9 +34,23 @@ const prisma = {
     },
   },
   goal: {
-    findFirst: async ({ where }) => row(where.userId).goals.find((g) => g.type === where.type) ?? null,
-    create: async ({ data }) => void row(data.userId).goals.push(data),
+    findFirst: async ({ where }) => row(where.userId).goals.find((g) => g.type === where.type && g.status === where.status) ?? null,
+    create: async ({ data }) => void row(data.userId).goals.push({ status: 'ACTIVE', ...data }),
+    updateMany: async ({ where, data }) => {
+      const others = row(where.userId).goals.filter((g) => g.status === where.status && g.type !== where.type.not)
+      others.forEach((g) => Object.assign(g, data))
+      return { count: others.length }
+    },
   },
+  exercise: {
+    findMany: async () =>
+      load('./src/data/exercise-catalog.ts').exerciseCatalog.map((e) => ({
+        ...e,
+        id: e.slug,
+        equipment: e.equipment.map((option) => ({ equipment: { name: load('./src/data/exercise-catalog.ts').equipmentNames[option] } })),
+      })),
+  },
+  $queryRaw: async () => [], // the row lock in setActiveGoal
   $transaction: (run) => run(prisma),
 }
 
