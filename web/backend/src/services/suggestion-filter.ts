@@ -1,12 +1,31 @@
+import { prisma } from "../db.js";
+import type { ExperienceLevel } from "../generated/prisma/client.js";
 import type { CatalogExercise } from "./exercises.js";
+import { getLatestAnswers } from "./fitness-assessment.js";
+
+const levels: ExperienceLevel[] = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
 
 /**
- * SCRUM-109 goes here: keep only the exercises that fit the user's saved goal, experience level and
- * equipment (saved by SCRUM-103 and SCRUM-106), without changing their order.
- *
- * Until then nothing is suggested. Returning the whole catalog would tell users that exercises they
- * cannot do fit their answers.
+ * SCRUM-109. Keeps the exercises that fit the user's active goal, experience level and equipment, in
+ * the order given. Nothing is suggested until both the goal and the answers are saved.
  */
-export async function filterForUser(_userId: string, _catalog: CatalogExercise[]): Promise<CatalogExercise[]> {
-  return [];
+export async function filterForUser(userId: string, catalog: CatalogExercise[]): Promise<CatalogExercise[]> {
+  const [goal, answers] = await Promise.all([
+    // Onboarding can leave two active goals. The newest wins, so the list never changes between requests.
+    prisma.goal.findFirst({
+      where: { userId, status: "ACTIVE" },
+      orderBy: { createdAt: "desc" },
+      select: { type: true },
+    }),
+    getLatestAnswers(userId),
+  ]);
+  if (!goal || !answers) return [];
+
+  const userLevel = levels.indexOf(answers.experienceLevel);
+  return catalog.filter(
+    (exercise) =>
+      exercise.goals.includes(goal.type) &&
+      levels.indexOf(exercise.difficulty) <= userLevel &&
+      exercise.equipment.every((item) => answers.equipment.includes(item)),
+  );
 }

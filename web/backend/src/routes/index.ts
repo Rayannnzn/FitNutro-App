@@ -4,6 +4,7 @@ import { usersRouter } from "./users.js";
 import onboardingRouter from "./onboarding.js";
 import { goalsRouter } from "./goals.js";
 import { exercisesRouter } from "./exercises.js";
+import { fitnessAssessmentRouter } from "./fitness-assessment.js";
 
 export const router = Router();
 
@@ -13,3 +14,4 @@ router.use("/uploads", uploadsRouter);
 router.use("/onboarding", onboardingRouter);
 router.use("/goals", goalsRouter);
 router.use("/exercises", exercisesRouter);
+router.use("/fitness-assessment", fitnessAssessmentRouter);
