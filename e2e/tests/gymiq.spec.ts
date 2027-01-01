@@ -92,3 +92,55 @@ test('SCRUM-110: exercises from the API are shown and can be selected', async ({
   await page.getByRole('button', { name: 'Confirm 1 exercise' }).click()
   await expect(page.getByRole('status')).toContainText('1 exercise selected')
 })
+
+async function answerAll(page: Page) {
+  for (const [role, name] of [['radio', 'Beginner'], ['checkbox', 'Bodyweight'], ['radio', '3 days'], ['radio', '45 min']] as const) {
+    await page.getByRole(role, { name }).check({ force: true })
+  }
+}
+
+test('SCRUM-107: unanswered questions are named and nothing is sent', async ({ page, baseURL }) => {
+  await signIn(page, baseURL, 'integrate_a')
+  let saves = 0
+  page.on('request', (r) => { if (r.url().endsWith('/api/fitness-assessment') && r.method() === 'PUT') saves++ })
+  await page.goto('/gymiq/questions')
+  await page.getByRole('radio', { name: 'Beginner' }).check({ force: true })
+  await page.getByRole('button', { name: 'See my exercises' }).click()
+  await expect(page.getByText('Answer every question to continue.')).toBeVisible()
+  await expect(page.getByText('Choose at least one option.')).toBeVisible()
+  await expect(page.getByText('Choose your experience.')).toBeHidden()
+  expect(saves).toBe(0)
+})
+
+for (const [status, message] of [
+  [400, 'Some answers were not accepted. Check them and save again.'],
+  [500, 'Your answers could not be saved. Please try again.'],
+] as const) {
+  test(`SCRUM-107: a ${status} while saving is explained, the answers stay, and saving again works`, async ({ page, baseURL }) => {
+    await signIn(page, baseURL, `integrate_${status}`)
+    await page.goto('/gymiq/questions')
+    await answerAll(page)
+    await page.route('**/api/fitness-assessment', (route) => route.fulfill({ status, json: { error: 'no' } }), { times: 1 })
+    await page.getByRole('button', { name: 'See my exercises' }).click()
+    await expect(page.getByRole('alert')).toHaveText(message)
+    await expect(page.getByRole('radio', { name: '45 min' })).toBeChecked()
+    await page.getByRole('button', { name: 'See my exercises' }).click()
+    await expect(page).toHaveURL(/\/gymiq\/suggestions/)
+  })
+}
+
+test('SCRUM-107: loading is shown, and a failed load can be retried', async ({ page, baseURL }) => {
+  await signIn(page, baseURL, 'integrate_b')
+  let down = true
+  await page.route('**/api/fitness-assessment', async (route) => {
+    if (!down) return route.continue()
+    await new Promise((done) => setTimeout(done, 500))
+    await route.fulfill({ status: 500, json: {} })
+  })
+  await page.goto('/gymiq/questions')
+  await expect(page.getByText('Loading your answers…')).toBeVisible()
+  await expect(page.getByText('Could not load your answers')).toBeVisible()
+  down = false
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('radio', { name: 'Beginner' })).toBeAttached()
+})

@@ -46,7 +46,7 @@ export default defineConfig({
     { name: 'api', testMatch: 'api.spec.ts' },
     { name: 'web-desktop', testMatch: ['web.spec.ts', 'gymiq.spec.ts'], use: { ...devices['Desktop Chrome'], baseURL: WEB } },
     { name: 'web-phone', testMatch: ['web.spec.ts', 'gymiq.spec.ts'], use: { ...devices['Pixel 7'], baseURL: WEB } },
-    { name: 'mobile-app', testMatch: 'mobile.spec.ts', use: { ...devices['Pixel 7'], baseURL: EXPO } },
+    { name: 'mobile-app', testMatch: ['mobile.spec.ts', 'mobile-gymiq.spec.ts'], use: { ...devices['Pixel 7'], baseURL: EXPO } },
   ],
   webServer: [
     backend(4100, { NODE_ENV: 'development', ALLOW_NATIVE_EXPO_DEV: 'true' }),

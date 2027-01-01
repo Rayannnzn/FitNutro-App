@@ -11,6 +11,7 @@ import {
   saveFitnessAnswers,
   type FitnessAnswers,
 } from '../../lib/gymiq'
+import { ApiError } from '../../lib/api'
 import { useLoad } from '../../lib/use-load'
 
 // Saved answers first; otherwise start from the level chosen during onboarding.
@@ -51,8 +52,12 @@ export default function Questions() {
     try {
       await saveFitnessAnswers({ experienceLevel, equipment, daysPerWeek, sessionMinutes })
       navigate('/gymiq/suggestions')
-    } catch {
-      setError('Your answers could not be saved. Please try again.')
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 400
+          ? 'Some answers were not accepted. Check them and save again.'
+          : 'Your answers could not be saved. Please try again.',
+      )
       setSaving(false)
     }
   }
