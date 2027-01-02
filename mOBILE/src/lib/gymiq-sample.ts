@@ -5,7 +5,7 @@ import type { EquipmentOption, ExerciseSuggestion, FitnessAnswers, GymIQProfile 
 // Delete this file once the Sprint 2 API is connected.
 type SampleExercise = Omit<ExerciseSuggestion, 'reason'> & { goals: FitnessGoal[] };
 
-const every: FitnessGoal[] = ['BUILD_STRENGTH', 'BUILD_MUSCLE', 'LOSE_WEIGHT', 'GENERAL_FITNESS'];
+const every: FitnessGoal[] = ['BUILD_STRENGTH', 'BUILD_MUSCLE', 'LOSE_WEIGHT', 'GENERAL_FITNESS', 'IMPROVE_ENDURANCE', 'IMPROVE_FLEXIBILITY'];
 
 function exercise(
   name: string,
@@ -62,7 +62,7 @@ export const sampleGymIQ = {
     return catalog
       .filter((item) => item.goals.includes(savedGoal))
       .filter((item) => levels.indexOf(item.difficulty) <= maximum)
-      .filter((item) => item.equipment.every((needed) => saved.equipment.includes(needed)))
+      .filter((item) => item.equipment.every((needed) => needed === 'BODYWEIGHT' || saved.equipment.includes(needed)))
       .map(({ goals: _goals, ...item }) => ({ ...item, reason: 'Fits your goal, experience and equipment.' }));
   },
 };

@@ -2,10 +2,12 @@ import { expect, test, type Page } from '@playwright/test'
 import { sessionToken, useClerk } from '../support/clerk'
 
 // The app always starts on Home after checking the account, so the screen is reached as a user would.
-async function openQuestions(page: Page) {
+const openQuestions = (page: Page) => openFromTrain(page, /^Fitness questions/)
+
+const openFromTrain = async (page: Page, link: RegExp) => {
   await page.goto('/')
   await page.getByRole('tab', { name: 'Train, GymIQ' }).click({ timeout: 40_000 })
-  await page.getByRole('link', { name: /^Fitness questions/ }).click()
+  await page.getByRole('link', { name: link }).click()
 }
 
 // Expo builds each screen on its first visit, which is slow.
@@ -72,3 +74,37 @@ for (const [name, answer, message] of [
     await expect(page.getByRole('checkbox', { name: 'Bodyweight squat' })).toBeVisible()
   })
 }
+
+test('SCRUM-324, SCRUM-325: mobile suggestions open the unanswered questions, then include bodyweight exercises', async ({ page, baseURL }) => {
+  await open(page, baseURL, 'mobile_c')
+  await openFromTrain(page, /^Exercise suggestions/)
+  await expect(page.getByRole('radio', { name: '3 days' })).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Dumbbells' }).click()
+  await page.getByRole('radio', { name: '3 days' }).click()
+  await page.getByRole('radio', { name: '45 min' }).click()
+  await save(page)
+  await expect(page.getByRole('checkbox', { name: 'Dumbbell squat to press' })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Bodyweight squat' })).toBeVisible()
+})
+
+test('SCRUM-324: mobile suggestions open goal selection when no goal is saved', async ({ page, baseURL }) => {
+  await open(page, baseURL, 'mobile_d')
+  // Onboarding always saves a goal, so an account without one is simulated.
+  await page.route('**/api/onboarding', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), goals: [] } })
+  })
+  await openFromTrain(page, /^Exercise suggestions/)
+  await expect(page.getByText('WHAT MOVES YOU?')).toBeVisible()
+})
+
+test('SCRUM-326: mobile offers all six goals', async ({ page, baseURL }) => {
+  await open(page, baseURL, 'mobile_e')
+  await openFromTrain(page, /^Fitness goal/)
+  await expect(page.getByRole('radio')).toHaveCount(6)
+  await page.getByRole('radio', { name: 'Improve Flexibility' }).click()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('radio', { name: '3 days' })).toBeVisible()
+  await openFromTrain(page, /^Fitness goal/)
+  await expect(page.getByRole('radio', { name: 'Improve Flexibility' })).toBeChecked()
+})

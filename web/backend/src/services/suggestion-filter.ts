@@ -7,7 +7,8 @@ const levels: ExperienceLevel[] = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
 
 /**
  * SCRUM-109. Keeps the exercises that fit the user's active goal, experience level and equipment, in
- * the order given. Nothing is suggested until both the goal and the answers are saved.
+ * the order given. Bodyweight exercises need no equipment, so they fit everyone.
+ * Nothing is suggested until both the goal and the answers are saved.
  */
 export async function filterForUser(userId: string, catalog: CatalogExercise[]): Promise<CatalogExercise[]> {
   const [goal, answers] = await Promise.all([
@@ -26,6 +27,6 @@ export async function filterForUser(userId: string, catalog: CatalogExercise[]):
     (exercise) =>
       exercise.goals.includes(goal.type) &&
       levels.indexOf(exercise.difficulty) <= userLevel &&
-      exercise.equipment.every((item) => answers.equipment.includes(item)),
+      exercise.equipment.every((item) => item === "BODYWEIGHT" || answers.equipment.includes(item)),
   );
 }

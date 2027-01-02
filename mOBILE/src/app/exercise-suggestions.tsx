@@ -1,11 +1,11 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SelectionCard } from '@/components/gymiq/choices';
 import { ErrorText, FlowScreen, LoadingState, MessageState, PrimaryButton } from '@/components/gymiq/flow-screen';
 import { AppText } from '@/components/ui/app-text';
-import { equipmentOptions, getExerciseSuggestions, labelOf, levelOptions, type ExerciseSuggestion } from '@/lib/gymiq';
+import { equipmentOptions, labelOf, levelOptions, loadSuggestions, type ExerciseSuggestion } from '@/lib/gymiq';
 import { useLoad } from '@/lib/use-load';
 import { colors, layout, radius, space } from '@/theme/tokens';
 
@@ -16,7 +16,7 @@ function summary(exercise: ExerciseSuggestion) {
 
 // SCRUM-111. Figma has no frame for this screen; it follows the cards of PID10.
 export default function ExerciseSuggestionsScreen() {
-  const { loading, data, error: loadError, retry } = useLoad(getExerciseSuggestions);
+  const { loading, data, error: loadError, retry } = useLoad(loadSuggestions);
   const [selected, setSelected] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -38,12 +38,14 @@ export default function ExerciseSuggestionsScreen() {
 
   const count = selected.length === 1 ? '1 exercise' : `${selected.length} exercises`;
 
+  if (data?.missing) return <Redirect href={data.missing === 'goal' ? '/fitness-goal' : '/fitness-questions'} />;
+
   return (
     <FlowScreen
       eyebrow="GYMIQ · SUGGESTIONS"
       title="PICKED FOR YOU"
       description="Review each exercise, then select the ones you want."
-      footer={!!data?.length && (
+      footer={!!data?.exercises.length && (
         <>
           {error !== '' && <ErrorText>{error}</ErrorText>}
           {confirmed && (
@@ -57,7 +59,7 @@ export default function ExerciseSuggestionsScreen() {
     >
       {loading && <LoadingState label="Finding exercises for you…" />}
       {loadError && <MessageState title="Could not load suggestions" message={loadError} action="Try again" onPress={retry} />}
-      {data?.length === 0 && (
+      {data?.exercises.length === 0 && (
         <MessageState
           title="No matching exercises"
           message="No supported exercise fits your goal, experience and equipment. Try changing your answers."
@@ -65,7 +67,7 @@ export default function ExerciseSuggestionsScreen() {
           onPress={() => router.replace('/fitness-questions')}
         />
       )}
-      {data?.map((exercise) => {
+      {data?.exercises.map((exercise) => {
         const expanded = open === exercise.id;
         return (
           <View key={exercise.id} style={styles.item}>
