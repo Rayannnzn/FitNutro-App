@@ -24,12 +24,15 @@ const { db, tx } = vi.hoisted(() => ({
   },
 
   tx: {
+    $queryRaw: vi.fn(),
+
     userProfile: {
       createMany: vi.fn(),
       updateMany: vi.fn(),
     },
 
     goal: {
+      updateMany: vi.fn(),
       findFirst: vi.fn(),
       create: vi.fn(),
     },
@@ -224,7 +227,6 @@ describe("SCRUM-100 - Mobile Onboarding", () => {
         data: {
           userId: "user_a",
           type: "BUILD_MUSCLE",
-          status: "ACTIVE",
         },
       });
   });
@@ -259,6 +261,9 @@ describe("SCRUM-100 - Mobile Onboarding", () => {
 
     expect(response.body.goals)
       .toEqual(["BUILD_MUSCLE"]);
+
+    expect(tx.goal.updateMany)
+      .not.toHaveBeenCalled();
 
     expect(tx.goal.create)
       .not.toHaveBeenCalled();
@@ -320,7 +325,6 @@ describe("SCRUM-100 - Mobile Onboarding", () => {
         data: {
           userId: "user_a",
           type: "BUILD_MUSCLE",
-          status: "ACTIVE",
         },
       });
 
@@ -332,5 +336,46 @@ describe("SCRUM-100 - Mobile Onboarding", () => {
           },
         })
       );
+  });
+  // Test 10 (BUG-005): A goal saved on the web is closed.
+  it("closes the goal that was active before onboarding", async () => {
+    await request(app)
+      .put("/api/onboarding")
+      .send({
+        goal: "LOSE_WEIGHT",
+        experienceLevel: "BEGINNER",
+      })
+      .expect(200);
+
+    expect(tx.goal.updateMany)
+      .toHaveBeenCalledWith({
+        where: {
+          userId: "user_a",
+          status: "ACTIVE",
+          type: { not: "LOSE_WEIGHT" },
+        },
+        data: { status: "ABANDONED" },
+      });
+
+    expect(tx.goal.create)
+      .toHaveBeenCalledWith({
+        data: {
+          userId: "user_a",
+          type: "LOSE_WEIGHT",
+        },
+      });
+  });
+
+  // Test 11 (BUG-005): Older accounts can still have two active goals.
+  it("asks for the newest active goal first", async () => {
+    await request(app).get("/api/onboarding").expect(200);
+
+    const { select } =
+      db.user.findUniqueOrThrow.mock.calls[0]![0];
+
+    expect(select.goals).toMatchObject({
+      where: { status: "ACTIVE" },
+      orderBy: { createdAt: "desc" },
+    });
   });
 });

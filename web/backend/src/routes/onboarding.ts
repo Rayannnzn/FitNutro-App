@@ -2,6 +2,7 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
 import { requireUser } from "../middleware/requireUser.js";
+import { setActiveGoalIn } from "../services/goals.js";
 
 const router = Router();
 
@@ -44,6 +45,8 @@ async function getSetup(userId: string) {
       },
       goals: {
         where: { status: "ACTIVE" },
+        // Accounts from before BUG-005 can have two. The newest comes first, as in the suggestions.
+        orderBy: { createdAt: "desc" },
         select: { type: true },
       },
     },
@@ -110,24 +113,8 @@ router.put("/", requireUser, async (req, res) => {
 
     if (updated.count === 0) return;
 
-    // Avoid creating duplicate active goals
-    const existingGoal = await tx.goal.findFirst({
-      where: {
-        userId,
-        type: goal,
-        status: "ACTIVE",
-      },
-    });
-
-    if (!existingGoal) {
-      await tx.goal.create({
-        data: {
-          userId,
-          type: goal,
-          status: "ACTIVE",
-        },
-      });
-    }
+    // Closes a goal that was already saved on the web
+    await setActiveGoalIn(tx, userId, goal);
   });
 
   const setup = await getSetup(userId);
