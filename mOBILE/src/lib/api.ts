@@ -24,6 +24,16 @@ export type OnboardingStatus = {
   goals: FitnessGoal[];
 };
 
+/** The API answered with an error. `status` lets a screen tell a rejected input (400) from a failure. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function api<T>(
   path: string,
   getToken: GetToken,
@@ -43,17 +53,20 @@ export async function api<T>(
   headers.set('Content-Type', 'application/json');
   headers.set('Authorization', `Bearer ${token}`);
 
+  // The native error for an unreachable server is a Java or iOS message, not one for users.
   const response = await fetch(`${API_URL}/api${path}`, {
     ...options,
     headers,
+  }).catch(() => {
+    throw new Error('Cannot reach the server. Check your connection and try again.');
   });
 
   if (response.status === 401) {
-    throw new Error('Authentication failed. Please sign in again.');
+    throw new ApiError(401, 'Authentication failed. Please sign in again.');
   }
 
   if (!response.ok) {
-    throw new Error('Unable to complete the request. Please try again.');
+    throw new ApiError(response.status, 'Unable to complete the request. Please try again.');
   }
 
   return response.json() as Promise<T>;

@@ -14,6 +14,7 @@ import {
   saveFitnessAnswers,
   type FitnessAnswers,
 } from '@/lib/gymiq';
+import { ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 
 type Field = keyof FitnessAnswers;
@@ -64,7 +65,11 @@ export default function FitnessQuestionsScreen() {
       await saveFitnessAnswers(getToken, { experienceLevel, equipment, daysPerWeek, sessionMinutes });
       router.push('/exercise-suggestions');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Your answers could not be saved.');
+      if (err instanceof ApiError && err.status === 400) {
+        setError('Some answers were not accepted. Check them and save again.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Your answers could not be saved.');
+      }
     } finally {
       setSaving(false);
     }
