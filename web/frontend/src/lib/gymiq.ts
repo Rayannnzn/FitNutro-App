@@ -35,12 +35,14 @@ export type GymIQProfile = {
   experienceLevel: ExperienceLevel | null
 }
 
-// Same goals, and the same names, as onboarding in the mobile app.
+// Every goal the API supports. Onboarding in the mobile app offers the first four, with the same names.
 export const goalOptions: { value: FitnessGoal; label: string; description: string }[] = [
   { value: 'BUILD_STRENGTH', label: 'Improve Strength', description: 'Get stronger with structured training.' },
   { value: 'BUILD_MUSCLE', label: 'Build Muscle', description: 'Add size with steady, repeatable work.' },
   { value: 'LOSE_WEIGHT', label: 'Lose Weight', description: 'Connect your workouts and nutrition.' },
   { value: 'GENERAL_FITNESS', label: 'General Fitness', description: 'Build a consistent, balanced routine.' },
+  { value: 'IMPROVE_ENDURANCE', label: 'Improve Endurance', description: 'Keep going for longer with less effort.' },
+  { value: 'IMPROVE_FLEXIBILITY', label: 'Improve Flexibility', description: 'Move more freely with regular stretching.' },
 ]
 
 export const levelOptions: { value: ExperienceLevel; label: string }[] = [
@@ -96,4 +98,18 @@ export async function saveFitnessAnswers(answers: FitnessAnswers): Promise<void>
 export async function getExerciseSuggestions(): Promise<ExerciseSuggestion[]> {
   if (usesSampleData) return sampleGymIQ.getSuggestions()
   return api<ExerciseSuggestion[]>('/exercises/suggestions')
+}
+
+export type SuggestionsResult = {
+  exercises: ExerciseSuggestion[]
+  /** The step the user has not completed yet. Without it the API has nothing to suggest. */
+  missing: 'goal' | 'answers' | null
+}
+
+/** The API returns an empty list both when nothing matches and when a step is missing, so that is checked here. */
+export async function loadSuggestions(): Promise<SuggestionsResult> {
+  const exercises = await getExerciseSuggestions()
+  if (exercises.length) return { exercises, missing: null }
+  const [profile, answers] = await Promise.all([getGymIQProfile(), getFitnessAnswers()])
+  return { exercises, missing: !profile.goal ? 'goal' : !answers ? 'answers' : null }
 }

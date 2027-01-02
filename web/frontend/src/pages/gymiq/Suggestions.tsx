@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { FormFooter, Loading, Message, Page, SelectionCard, secondaryButton } from '../../components/gymiq/ui'
-import { equipmentOptions, getExerciseSuggestions, labelOf, levelOptions, type ExerciseSuggestion } from '../../lib/gymiq'
+import { equipmentOptions, labelOf, levelOptions, loadSuggestions, type ExerciseSuggestion } from '../../lib/gymiq'
 import { useLoad } from '../../lib/use-load'
 
 function summary(exercise: ExerciseSuggestion) {
@@ -11,7 +11,7 @@ function summary(exercise: ExerciseSuggestion) {
 
 // SCRUM-111. There is no web design for this page; it follows the cards of WEB03.
 export default function Suggestions() {
-  const { loading, data, failed, retry } = useLoad(getExerciseSuggestions)
+  const { loading, data, failed, retry } = useLoad(loadSuggestions)
   const [selected, setSelected] = useState<string[]>([])
   const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState('')
@@ -33,6 +33,8 @@ export default function Suggestions() {
     setConfirmed(true)
   }
 
+  if (data?.missing) return <Navigate to={data.missing === 'goal' ? '/gymiq/goal' : '/gymiq/questions'} replace />
+
   return (
     <Page title="Exercise suggestions" description="Review each exercise, then select the ones you want.">
       {loading && <Loading label="Finding exercises for you…" />}
@@ -44,17 +46,17 @@ export default function Suggestions() {
           action={<button type="button" onClick={retry} className={secondaryButton}>Try again</button>}
         />
       )}
-      {data?.length === 0 && (
+      {data?.exercises.length === 0 && (
         <Message
           title="No matching exercises"
           message="No supported exercise fits your goal, experience and equipment. Try changing your answers."
           action={<Link to="/gymiq/questions" className={secondaryButton}>Change my answers</Link>}
         />
       )}
-      {!!data?.length && (
+      {!!data?.exercises.length && (
         <form onSubmit={handleSubmit}>
           <ul className="grid items-start gap-4 lg:grid-cols-2">
-            {data.map((exercise) => (
+            {data.exercises.map((exercise) => (
               <li key={exercise.id}>
                 <SelectionCard
                   type="checkbox"

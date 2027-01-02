@@ -53,11 +53,11 @@ describe("SCRUM-109 filterForUser", () => {
 
   it.each([
     [["BODYWEIGHT"], ["bodyweight"]],
-    [["DUMBBELLS"], ["dumbbells"]],
-    [["BANDS"], ["bands"]],
+    [["DUMBBELLS"], ["bodyweight", "dumbbells"]],
+    [["BANDS"], ["bodyweight", "bands"]],
     [["BODYWEIGHT", "BANDS"], ["bodyweight", "bands"]],
-    [["DUMBBELLS", "BANDS"], ["dumbbells", "bands", "dumbbells and bands"]],
-  ] as [FitnessAnswers["equipment"], string[]][])("with %j suggests only what needs nothing else", async (equipment, expected) => {
+    [["DUMBBELLS", "BANDS"], ["bodyweight", "dumbbells", "bands", "dumbbells and bands"]],
+  ] as [FitnessAnswers["equipment"], string[]][])("with %j suggests bodyweight exercises and what needs nothing else", async (equipment, expected) => {
     saved({ equipment });
     expect(
       await suggest([

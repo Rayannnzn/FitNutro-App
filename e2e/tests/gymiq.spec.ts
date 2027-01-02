@@ -46,12 +46,52 @@ test('SCRUM-103: one user never sees the goal of another', async ({ page, baseUR
   expect((await (await page.request.get('/api/onboarding', { headers: headers(two) })).json()).goals).toEqual([])
 })
 
-test('SCRUM-109: without a goal and answers, the suggestions page says that nothing matches', async ({ page, baseURL }) => {
+test('SCRUM-324: suggestions open the step the user missed, then the exercises', async ({ page, baseURL }) => {
   await signIn(page, baseURL, 'suggest_a')
-  const response = page.waitForResponse((r) => r.url().endsWith('/api/exercises/suggestions'))
   await page.goto('/gymiq/suggestions')
-  expect((await response).status()).toBe(200)
+  await expect(page).toHaveURL(/\/gymiq\/goal/)
+  await chooseGoal(page, 'Build Muscle')
+
+  await page.goto('/gymiq/suggestions')
+  await expect(page).toHaveURL(/\/gymiq\/questions/)
+  await answerAll(page)
+  await page.getByRole('button', { name: 'See my exercises' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Incline push-up' })).toBeVisible()
+  await expect(page).toHaveURL(/\/gymiq\/suggestions/)
+})
+
+test('SCRUM-324: with a goal and answers, an empty list still says that nothing matches', async ({ page, baseURL }) => {
+  await signIn(page, baseURL, 'suggest_c')
+  await page.route('**/api/exercises/suggestions', (route) => route.fulfill({ json: [] }))
+  await page.goto('/gymiq/goal')
+  await chooseGoal(page, 'Build Muscle')
+  await answerAll(page)
+  await page.getByRole('button', { name: 'See my exercises' }).click()
   await expect(page.getByText('No matching exercises')).toBeVisible()
+})
+
+test('SCRUM-325: with only Dumbbells, bodyweight exercises are suggested and band exercises are not', async ({ page, baseURL }) => {
+  await signIn(page, baseURL, 'suggest_d')
+  await page.goto('/gymiq/goal')
+  await chooseGoal(page, 'Build Muscle')
+  await answerAll(page, 'Dumbbells')
+  await page.getByRole('button', { name: 'See my exercises' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Dumbbell row' })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Incline push-up' })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Band' })).toHaveCount(0)
+})
+
+test('SCRUM-326: all six goals are offered, and flexibility can be saved and followed', async ({ page, baseURL }) => {
+  await signIn(page, baseURL, 'goal_d')
+  await page.goto('/gymiq/goal')
+  await expect(page.getByRole('radio')).toHaveCount(6)
+  await expect(page.getByRole('radio', { name: 'Improve Endurance' })).toBeAttached()
+  await chooseGoal(page, 'Improve Flexibility')
+  await answerAll(page)
+  await page.getByRole('button', { name: 'See my exercises' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Standing hamstring stretch' })).toBeVisible()
+  await page.goto('/gymiq/goal')
+  await expect(page.getByRole('radio', { name: 'Improve Flexibility' })).toBeChecked()
 })
 
 test('SCRUM-106, SCRUM-109: saved answers survive a refresh and decide which exercises are shown', async ({ page, baseURL }) => {
@@ -93,8 +133,14 @@ test('SCRUM-110: exercises from the API are shown and can be selected', async ({
   await expect(page.getByRole('status')).toContainText('1 exercise selected')
 })
 
-async function answerAll(page: Page) {
-  for (const [role, name] of [['radio', 'Beginner'], ['checkbox', 'Bodyweight'], ['radio', '3 days'], ['radio', '45 min']] as const) {
+async function chooseGoal(page: Page, label: string) {
+  await page.getByRole('radio', { name: label }).check({ force: true })
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page).toHaveURL(/\/gymiq\/questions/)
+}
+
+async function answerAll(page: Page, equipment = 'Bodyweight') {
+  for (const [role, name] of [['radio', 'Beginner'], ['checkbox', equipment], ['radio', '3 days'], ['radio', '45 min']] as const) {
     await page.getByRole(role, { name }).check({ force: true })
   }
 }
@@ -118,7 +164,8 @@ for (const [status, message] of [
 ] as const) {
   test(`SCRUM-107: a ${status} while saving is explained, the answers stay, and saving again works`, async ({ page, baseURL }) => {
     await signIn(page, baseURL, `integrate_${status}`)
-    await page.goto('/gymiq/questions')
+    await page.goto('/gymiq/goal')
+    await chooseGoal(page, 'Build Muscle')
     await answerAll(page)
     await page.route('**/api/fitness-assessment', (route) => route.fulfill({ status, json: { error: 'no' } }), { times: 1 })
     await page.getByRole('button', { name: 'See my exercises' }).click()
