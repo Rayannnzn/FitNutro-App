@@ -191,3 +191,14 @@ test('SCRUM-107: loading is shown, and a failed load can be retried', async ({ p
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('radio', { name: 'Beginner' })).toBeAttached()
 })
+
+test('BUG-005: onboarding after a goal was saved on the web leaves only the new goal', async ({ page, baseURL }) => {
+  const id = `goal_e_${test.info().project.name}`
+  const headers = { authorization: `Bearer ${sessionToken(id, { azp: baseURL })}`, origin: baseURL! }
+  expect((await page.request.put('/api/goals', { headers, data: { goal: 'BUILD_MUSCLE' } })).status()).toBe(200)
+  const res = await page.request.put('/api/onboarding', { headers, data: { goal: 'LOSE_WEIGHT', experienceLevel: 'BEGINNER' } })
+  expect((await res.json()).goals).toEqual(['LOSE_WEIGHT'])
+  await signIn(page, baseURL, 'goal_e')
+  await page.goto('/gymiq/goal')
+  await expect(page.getByRole('radio', { name: 'Lose Weight' })).toBeChecked()
+})

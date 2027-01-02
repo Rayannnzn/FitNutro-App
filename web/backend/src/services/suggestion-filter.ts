@@ -12,7 +12,7 @@ const levels: ExperienceLevel[] = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
  */
 export async function filterForUser(userId: string, catalog: CatalogExercise[]): Promise<CatalogExercise[]> {
   const [goal, answers] = await Promise.all([
-    // Onboarding can leave two active goals. The newest wins, so the list never changes between requests.
+    // Accounts from before BUG-005 can have two active goals. The newest wins, so the list never changes between requests.
     prisma.goal.findFirst({
       where: { userId, status: "ACTIVE" },
       orderBy: { createdAt: "desc" },
